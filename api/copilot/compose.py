@@ -68,7 +68,9 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
                 continue
             direct = sum(w for t, w in weights.items() if term_in(t, s_toks)) / total
             context = sum(w for t, w in weights.items() if term_in(t, section_toks) and not term_in(t, s_toks)) / total
-            score = direct + 0.3 * context - 0.04 * rank + prior
+            # Chunk relevance from retrieval keeps a strong sentence in a weak passage from winning.
+            relevance = hit.bm25 / top_bm if top_bm else 0.0
+            score = direct + 0.3 * context + 0.35 * relevance + prior
             if quantitative:
                 score += 0.3 if HAS_NUMBER.search(sent) else -0.1
             raw.append((score, rank, pos, sent))
@@ -92,7 +94,7 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
         if len(picked) >= MAX_SENTENCES:
             break
         # Stay in the best passage more readily than jumping to another one.
-        floor = 0.45 * best if cand[1] == best_rank else 0.7 * best
+        floor = 0.45 * best if cand[1] == best_rank else 0.85 * best
         if cand[0] < max(floor, 0.2):
             continue
         c_toks = set(tokens(cand[3]))
