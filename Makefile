@@ -1,0 +1,46 @@
+PY ?= python3
+VENV := .venv
+VPY := $(CURDIR)/$(VENV)/bin/python
+API_PORT ?= 8301
+WEB_PORT ?= 3301
+
+.PHONY: setup ingest api web demo eval eval-bugs test screenshots clean
+
+$(VPY):
+	$(PY) -m venv $(VENV)
+	$(VPY) -m pip install -q --upgrade pip
+	$(VPY) -m pip install -q -r api/requirements-dev.txt
+
+web/node_modules:
+	cd web && npm install --no-audit --no-fund
+
+setup: $(VPY) web/node_modules
+
+ingest: $(VPY)
+	cd api && $(VPY) -m copilot.cli ingest
+
+api: $(VPY)
+	cd api && $(VPY) -m uvicorn copilot.app:app --host 127.0.0.1 --port $(API_PORT)
+
+web: web/node_modules
+	cd web && API_URL=http://127.0.0.1:$(API_PORT) npx next dev -p $(WEB_PORT)
+
+demo: setup ingest
+	API_PORT=$(API_PORT) WEB_PORT=$(WEB_PORT) ./scripts/demo.sh
+
+eval: $(VPY)
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py
+	@echo
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/holdout.jsonl --out evals/results/holdout.json
+
+eval-bugs: $(VPY)
+	COPILOT_MODE=demo $(VPY) evals/seeded_bugs.py
+
+test: $(VPY)
+	cd api && $(VPY) -m pytest -q
+
+screenshots: web/node_modules
+	cd web && WEB_URL=http://localhost:$(WEB_PORT) node scripts/screenshots.mjs
+
+clean:
+	rm -rf data web/.next
