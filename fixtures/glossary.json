@@ -1,0 +1,13 @@
+{
+  "_comment": "Customer-specific synonyms and acronyms. Each group is expanded at query time so either form matches.",
+  "groups": [
+    ["sso", "single sign-on", "single sign on"],
+    ["2fa", "two-factor authentication", "two factor authentication", "mfa"],
+    ["ach", "bank transfer"],
+    ["vat", "value added tax"],
+    ["api key", "token"],
+    ["client portal", "customer portal"],
+    ["cancel", "close account"],
+    ["subscription", "plan"]
+  ]
+}
