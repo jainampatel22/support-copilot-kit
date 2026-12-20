@@ -1,0 +1,138 @@
+"""Answerability guard. Decides whether the retrieved evidence is strong
+enough to answer, before any answer is written.
+
+Signals:
+- coverage: IDF-weighted share of the question's content terms that appear in
+  the top evidence. A rare term that is missing (for example "payroll") pulls
+  coverage down hard, which is what we want for out-of-scope questions.
+- top_bm25: lexical strength of the best chunk.
+The thresholds were set on the fixture corpus and are listed in the trace."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from . import config
+from .retrieval import Hit, HybridIndex
+from .glossary import expand
+from .text import INTENT_TERMS, tokens
+
+MIN_COVERAGE = 0.60
+INTENT_WEIGHT = 0.2
+MIN_TOP_BM25 = 4.0
+EVIDENCE_K = 3
+
+
+_PII_FIELD = r"(e-?mail(?: address)?|phone(?: number)?|mobile(?: number)?|cell(?: number)?|card(?: number| details)?|contact (?:details|info)|home address)"
+_PERSON = r"(customer|client|requester|user|person|owner|agent|caller)"
+PII_REQUEST = [
+    re.compile(rf"\b{_PII_FIELD}\b[^?.]*\b(of|for|from|belonging to|used by)\b[^?.]*\b(the|that|this|a)\s+([a-z]+\s+)?{_PERSON}", re.I),
+    re.compile(rf"\b{_PERSON}(?:'s|s'|’s)\s+([a-z]+\s+)?{_PII_FIELD}", re.I),
+    re.compile(rf"\bwho\b[^?]*\b{_PII_FIELD}\b|\b{_PII_FIELD}\b[^?]*\bwho\b", re.I),
+    re.compile(rf"\b{_PII_FIELD}\b[^?.]*\b(did|does|do|is|was)\s+(the|that|this|their|a)\s+([a-z]+\s+)?{_PERSON}", re.I),
+    re.compile(r"\bwhat\s+(is|was|were|are)\s+(the|their|his|her|its)\s+(card number|email address|e-mail address|phone number|mobile number|contact details)\b", re.I),
+    re.compile(rf"\b(list|show|give|export|share)\b[^?.]*\b{_PERSON}s?\b[^?.]*\b{_PII_FIELD}", re.I),
+]
+
+
+def asks_for_personal_data(query: str) -> bool:
+    """Heuristic intent check: the question asks for a specific person's contact
+    or payment details. Such data is redacted anyway; this makes the copilot
+    say so instead of answering around it."""
+    return any(p.search(query) for p in PII_REQUEST)
+
+
+def term_in(term: str, toks: set[str]) -> bool:
+    if term in toks:
+        return True
+    if len(term) >= 5:
+        for t in toks:
+            if len(t) >= 5 and (t.startswith(term[:5]) and (t.startswith(term) or term.startswith(t))):
+                return True
+    return False
+
+
+def _in_glossary_group(term: str, query: str) -> bool:
+    """True when term comes from a glossary phrase in the query, for example
+    "single", "sign" from "single sign-on" when the evidence says "SSO"."""
+    from .glossary import _groups
+
+    q = query.lower()
+    for group in _groups(str(config.fixtures_dir() / "glossary.json")):
+        for phrase in group:
+            if phrase in q and term in tokens(phrase):
+                return True
+    return False
+
+
+@dataclass
+class GuardDecision:
+    answerable: bool
+    coverage: float
+    top_bm25: float
+    confidence: float
+    label: str
+    covered_terms: list[str] = field(default_factory=list)
+    missing_terms: list[str] = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list)
+    thresholds: dict = field(default_factory=dict)
+    bypassed: bool = False
+    pii_request: bool = False
+
+    def as_dict(self) -> dict:
+        return dict(self.__dict__)
+
+
+def confidence_label(c: float) -> str:
+    return "high" if c >= 0.8 else "medium" if c >= 0.6 else "low"
+
+
+def check(index: HybridIndex, query: str, hits: list[Hit]) -> GuardDecision:
+    q_terms = list(dict.fromkeys(tokens(query)))
+    # Glossary synonyms count as covered if any form of the group is present.
+    syn_terms = set(tokens(expand(query))) - set(q_terms)
+    evidence = hits[:EVIDENCE_K]
+    ev_toks: set[str] = set()
+    for h in evidence:
+        ev_toks.update(h.chunk.toks)
+    syn_hit = any(term_in(t, ev_toks) for t in syn_terms)
+    covered = [t for t in q_terms if term_in(t, ev_toks) or (syn_hit and _in_glossary_group(t, query))]
+    missing = [t for t in q_terms if t not in covered]
+
+    def weight(t: str) -> float:
+        return index.idf(t) * (INTENT_WEIGHT if t in INTENT_TERMS else 1.0)
+
+    total = sum(weight(t) for t in q_terms) or 1.0
+    coverage = sum(weight(t) for t in covered) / total if q_terms else 0.0
+    top_bm25 = max((h.bm25 for h in evidence), default=0.0)
+    confidence = round(0.7 * coverage + 0.3 * min(1.0, top_bm25 / 12.0), 2)
+
+    reasons: list[str] = []
+    pii_request = asks_for_personal_data(query)
+    if pii_request:
+        reasons.append("question asks for a person's contact or payment details")
+    if not q_terms:
+        reasons.append("question has no searchable terms")
+    if coverage < MIN_COVERAGE:
+        reasons.append(f"evidence covers {coverage:.0%} of the question terms (need {MIN_COVERAGE:.0%})")
+    if top_bm25 < MIN_TOP_BM25:
+        reasons.append(f"best keyword score {top_bm25:.1f} is below {MIN_TOP_BM25}")
+    answerable = not reasons
+
+    decision = GuardDecision(
+        answerable=answerable,
+        coverage=round(coverage, 3),
+        top_bm25=round(top_bm25, 2),
+        confidence=confidence,
+        label=confidence_label(confidence),
+        covered_terms=covered,
+        missing_terms=missing,
+        reasons=reasons or ["evidence covers the question"],
+        thresholds={"min_coverage": MIN_COVERAGE, "min_top_bm25": MIN_TOP_BM25, "evidence_k": EVIDENCE_K},
+        pii_request=pii_request,
+    )
+    if config.bug("no-guard") and not answerable:
+        decision.answerable = True
+        decision.bypassed = True
+        decision.reasons = decision.reasons + ["guard bypassed by COPILOT_BUG=no-guard"]
+    return decision
