@@ -9,7 +9,7 @@ Recurring invoices are created and sent automatically on a schedule. They are us
 
 ## Schedules
 
-You can repeat an invoice weekly, monthly, quarterly or yearly. Recurring invoices are generated and sent at 09:00 in your workspace time zone on the scheduled day.
+You can repeat an invoice weekly, monthly, quarterly or yearly. Recurring invoices are created and sent at 09:00 in your workspace time zone on the scheduled day.
 
 ## Pausing and resuming
 
