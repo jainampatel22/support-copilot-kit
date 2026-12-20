@@ -21,6 +21,9 @@ MAX_SENTENCES = 3
 MAX_SOURCES = 3
 # Official docs beat one customer's ticket when both say the same thing.
 SOURCE_PRIOR = {"help_centre": 0.0, "guide": 0.0, "release_notes": -0.02, "ticket": -0.08}
+# Sentences that describe how things used to work. Quoting them as the answer
+# misleads customers, so they are never extracted.
+HISTORICAL = re.compile(r"^(At the time|Previously|Before (this|the) release|Until (recently|this release))\b", re.I)
 PRONOUN_START = re.compile(r"^(It|This|They|These|That)\b")
 QUANT_Q = re.compile(r"\b(how (long|many|much|often|soon|fast)|when|what time|which day|limit|cost|price|fee|fees|how big|size|max|maximum|minimum)\b", re.I)
 HAS_NUMBER = re.compile(r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|once|twice|hour|hours|day|days|minutes)\b", re.I)
@@ -61,7 +64,7 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
         prior = SOURCE_PRIOR.get(hit.chunk.source_type, 0.0)
         for pos, sent in enumerate(answer_sentences(hit)):
             s_toks = set(tokens(sent))
-            if len(s_toks) < 3:
+            if len(s_toks) < 3 or HISTORICAL.match(sent):
                 continue
             direct = sum(w for t, w in weights.items() if term_in(t, s_toks)) / total
             context = sum(w for t, w in weights.items() if term_in(t, section_toks) and not term_in(t, s_toks)) / total
@@ -75,6 +78,13 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
     by_pos = {(r, p): sc for sc, r, p, _ in raw}
     scored = [(sc + 0.15 * max(0.0, by_pos.get((r, p - 1), 0.0) - 0.5), r, p, st) for sc, r, p, st in raw]
     scored.sort(key=lambda x: -x[0])
+    # Docs first: a ticket describes one customer's case at one point in time.
+    # If an official source answers nearly as well, anchor the answer there.
+    if sources[scored[0][1]].chunk.source_type == "ticket":
+        doc_best = next((c for c in scored if sources[c[1]].chunk.source_type != "ticket"), None)
+        if doc_best and doc_best[0] >= 0.8 * scored[0][0]:
+            scored.remove(doc_best)
+            scored.insert(0, doc_best)
     best = scored[0][0]
     best_rank = scored[0][1]
     picked: list[tuple[float, int, int, str]] = []
