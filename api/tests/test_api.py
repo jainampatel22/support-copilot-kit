@@ -44,3 +44,15 @@ def test_health_and_sources(tmp_path, monkeypatch):
     assert len(client.get("/api/sources").json()) == 79
     chunk_id = "help:webhooks%232"  # "#" must be URL-encoded
     assert client.get(f"/api/chunks/{chunk_id}").json()["section"] == "Verifying signatures"
+
+
+def test_draft_queue_lists_pending_then_reviewed(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    msg = "Hi, I'm at sam@brightlane.example. How long are client portal magic links valid?"
+    draft = client.post("/api/ask", json={"question": msg, "mode": "draft"}).json()["draft"]
+    queue = client.get("/api/drafts", params={"status": "pending_review"}).json()
+    assert [d["draft_id"] for d in queue] == [draft["draft_id"]]
+    assert "sam@brightlane.example" not in queue[0]["customer_message"]  # stored redacted
+    client.post(f"/api/drafts/{draft['draft_id']}/reject", json={"agent_name": "Priya"})
+    assert client.get("/api/drafts", params={"status": "pending_review"}).json() == []
+    assert client.get("/api/drafts").json()[0]["status"] == "rejected"

@@ -107,3 +107,18 @@ def list_traces(conn: sqlite3.Connection, limit: int = 50) -> list[dict]:
         "SELECT trace_id, created_at, kind, query, decision FROM traces ORDER BY created_at DESC LIMIT ?", (limit,)
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def list_drafts(conn: sqlite3.Connection, status: str | None = None, limit: int = 100) -> list[dict]:
+    sql = (
+        "SELECT d.draft_id, d.trace_id, d.created_at, d.customer_message, d.draft_text, d.status,"
+        " d.reviewed_by, d.reviewed_at, d.final_text, t.decision FROM drafts d"
+        " LEFT JOIN traces t ON t.trace_id = d.trace_id"
+    )
+    args: tuple = ()
+    if status:
+        sql += " WHERE d.status = ?"
+        args = (status,)
+    sql += " ORDER BY d.created_at DESC LIMIT ?"
+    rows = conn.execute(sql, args + (limit,)).fetchall()
+    return [dict(r) for r in rows]

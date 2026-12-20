@@ -94,6 +94,12 @@ def reindex(agent_name: str = "Support agent") -> dict:
     return copilot().reindex(actor=agent_name).as_dict()
 
 
+@app.get("/api/drafts")
+def drafts(status: Literal["pending_review", "approved", "rejected"] | None = None, limit: int = 100) -> list[dict]:
+    """Read-only review queue. Approving still goes through the endpoints below."""
+    return store.list_drafts(copilot().conn, status, limit)
+
+
 @app.post("/api/drafts/{draft_id}/approve")
 def approve(draft_id: str, body: ReviewIn) -> dict:
     try:
