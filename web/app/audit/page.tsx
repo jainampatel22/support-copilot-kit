@@ -62,7 +62,7 @@ export default function AuditPage() {
                 <td className="whitespace-nowrap px-4 py-2 text-xs text-zinc-600">{formatTime(r.ts)}</td>
                 <td className="whitespace-nowrap px-4 py-2">{r.actor}</td>
                 <td className="px-4 py-2">
-                  <span className={`rounded px-2 py-0.5 text-xs ${ACTION_STYLE[r.action] ?? "bg-zinc-100"}`}>
+                  <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${ACTION_STYLE[r.action] ?? "bg-zinc-100"}`}>
                     {r.action.replaceAll("_", " ")}
                   </span>
                 </td>

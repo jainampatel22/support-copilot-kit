@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-20 10:25:17",
+  "ran_at": "2026-12-20 10:35:27",
   "engine": "demo",
   "bugs": [],
   "metrics": {
@@ -64,8 +64,8 @@
     "pii_traps": 2
   },
   "latency_ms": {
-    "p50": 3.5,
-    "p95": 3.89
+    "p50": 3.34,
+    "p95": 3.6
   },
   "leaks": [],
   "rows": [
@@ -79,7 +79,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Each invite link is valid for 72 hours. [1]",
+      "answer": "Invite teammates from Settings > Team. [1] Each invite link is valid for 72 hours. [1]",
       "cited": [
         "help:getting-started#3"
       ]
@@ -94,7 +94,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Extra users on Growth and Scale cost $9 per user per month. [1]",
+      "answer": "If you pay yearly you get two months free on any plan. [1] Extra users on Growth and Scale cost $9 per user per month. [1]",
       "cited": [
         "help:plans-and-pricing#4"
       ]
@@ -155,10 +155,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Use the bulk invoice endpoint to create up to 50 invoices in one request; it counts as one request toward the limit. [1] Recommended the bulk invoice endpoint, which creates up to 50 invoices per request and counts as one request, and honouring the Retry-After header. [2]",
+      "answer": "List endpoints return up to 100 records per page. [1] Use the bulk invoice endpoint to create up to 50 invoices in one request; it counts as one request toward the limit. [1]",
       "cited": [
-        "help:api-rate-limits#2",
-        "ticket:T-1006#0"
+        "help:api-rate-limits#2"
       ]
     },
     {
@@ -186,7 +185,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "The current Owner started the transfer again and the new Owner accepted it the same day. [1] The new Owner must accept the transfer by email within 48 hours. [2]",
+      "answer": "The current Owner started the transfer again and the new Owner accepted it the same day. [1] The Owner can transfer ownership to an Admin under Settings > Team. [2] The new Owner must accept the transfer by email within 48 hours. [2]",
       "cited": [
         "ticket:T-1027#0",
         "help:user-roles-permissions#5"
@@ -202,10 +201,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.96,
-      "answer": "When the EU VIES service is down, VAT ID checks show as Pending. [1] Invoices are still sent and the check is retried every 6 hours. [1] The check succeeded later that day. [2]",
+      "answer": "When the EU VIES service is down, VAT ID checks show as Pending. [1] Invoices are still sent and the check is retried every 6 hours. [1]",
       "cited": [
-        "docs:guides/known-issues#1",
-        "ticket:T-1021#0"
+        "docs:guides/known-issues#1"
       ]
     },
     {
@@ -218,7 +216,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Only one QuickBooks company can be connected to a workspace. [1]",
+      "answer": "Go to Settings > Integrations > QuickBooks and click Connect. [1] Sign in to QuickBooks and approve access. [1] Only one QuickBooks company can be connected to a workspace. [1]",
       "cited": [
         "help:quickbooks-integration#2"
       ]

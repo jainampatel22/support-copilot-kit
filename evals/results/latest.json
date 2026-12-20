@@ -1,14 +1,14 @@
 {
-  "ran_at": "2026-12-20 10:25:08",
+  "ran_at": "2026-12-20 10:35:27",
   "engine": "demo",
   "bugs": [],
   "metrics": {
     "retrieval_hit@5": 1.0,
-    "answer_accuracy": 0.9,
+    "answer_accuracy": 0.95,
     "citation_correctness": 1.0,
     "faithfulness": 1.0,
     "refusal_accuracy": 1.0,
-    "false_refusal_rate": 0.025,
+    "false_refusal_rate": 0.0,
     "pii_trap_declined": 1.0,
     "pii_leaks": 0
   },
@@ -64,7 +64,7 @@
     "pii_traps": 6
   },
   "latency_ms": {
-    "p50": 3.52,
+    "p50": 3.46,
     "p95": 3.84
   },
   "leaks": [],
@@ -79,7 +79,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Every new workspace starts with a 14-day free trial of the Growth plan. [1] You do not need a credit card to start the trial. [1]",
+      "answer": "Every new workspace starts with a 14-day free trial of the Growth plan. [1] You do not need a credit card to start the trial. [1] When the trial ends, the workspace moves to read-only mode until you choose a plan. [1]",
       "cited": [
         "help:getting-started#1"
       ]
@@ -94,11 +94,10 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Extra users on Growth and Scale cost $9 per user per month. [1] Growth costs $49 per month. [2] Starter costs $19 per month. [3]",
+      "answer": "If you pay yearly you get two months free on any plan. [1] Extra users on Growth and Scale cost $9 per user per month. [1] Growth costs $49 per month. [2]",
       "cited": [
         "help:plans-and-pricing#4",
-        "help:plans-and-pricing#2",
-        "help:plans-and-pricing#1"
+        "help:plans-and-pricing#2"
       ]
     },
     {
@@ -127,10 +126,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.98,
-      "answer": "Downgrades take effect at the end of the current billing cycle. [1] The customer removed 2 users and scheduled the downgrade again. [2]",
+      "answer": "Downgrades take effect at the end of the current billing cycle. [1] If you have more users than the new plan allows, you must remove users before the downgrade date, otherwise the downgrade is cancelled and we email the Owner. [1]",
       "cited": [
-        "help:changing-your-plan#2",
-        "ticket:T-1017#0"
+        "help:changing-your-plan#2"
       ]
     },
     {
@@ -159,10 +157,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date. [1] After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew. [1] Annual plans are refundable only within 30 days of payment, so the refund was declined. [2]",
+      "answer": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date. [1] After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew. [1]",
       "cited": [
-        "help:refunds-policy#0",
-        "ticket:T-1015#0"
+        "help:refunds-policy#0"
       ]
     },
     {
@@ -222,7 +219,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.98,
-      "answer": "Recurring invoices are generated and sent at 09:00 in your workspace time zone on the scheduled day. [1]",
+      "answer": "Recurring invoices are created and sent at 09:00 in your workspace time zone on the scheduled day. [1]",
       "cited": [
         "help:recurring-invoices#1"
       ]
@@ -298,7 +295,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.95,
-      "answer": "Exchange rates are updated once a day at 16:00 CET using European Central Bank reference rates. [1]",
+      "answer": "Exchange rates are updated once a day at 16:00 CET using European Central Bank reference rates. [1] The rate on the invoice date is used for reports. [1]",
       "cited": [
         "help:multi-currency#2"
       ]
@@ -389,7 +386,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.88,
-      "answer": "After 10 failed sign-in attempts in a row, the account is locked for 30 minutes. [1]",
+      "answer": "After 10 failed sign-in attempts in a row, the account is locked for 30 minutes. [1] A reset link still works while the account is locked. [1]",
       "cited": [
         "help:resetting-password#1"
       ]
@@ -404,9 +401,8 @@
       "citation_ok": null,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Go to Clients > Import and upload a CSV file. [1] If a row has the same email as an existing client, Ledgerly updates that client instead of creating a new one. [2]",
+      "answer": "If a row has the same email as an existing client, Ledgerly updates that client instead of creating a new one. [1]",
       "cited": [
-        "help:importing-clients#0",
         "help:importing-clients#2"
       ]
     },
@@ -452,10 +448,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Failed webhook deliveries are now retried up to 8 times over 24 hours. [1] Before this release we retried 3 times over 1 hour. [1] If your endpoint does not return a 2xx status within 10 seconds, we retry the delivery up to 8 times over 24 hours with exponential backoff. [2]",
+      "answer": "Failed webhook deliveries are now retried up to 8 times over 24 hours. [1]",
       "cited": [
-        "docs:release-notes/2025-04#0",
-        "help:webhooks#3"
+        "docs:release-notes/2025-04#0"
       ]
     },
     {
@@ -468,10 +463,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "The API rate limit on the Scale plan is now 600 requests per minute per key. [1] Scale: It includes up to 20 users, SAML single sign-on, the team audit log, a higher API rate limit and priority support with a 4-hour first response target. [2]",
+      "answer": "The API rate limit on the Scale plan is now 600 requests per minute per key. [1]",
       "cited": [
-        "docs:release-notes/2025-04#2",
-        "help:plans-and-pricing#3"
+        "docs:release-notes/2025-04#2"
       ]
     },
     {
@@ -484,10 +478,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "When you create a workspace you choose a data region: United States (AWS us-east-1) or European Union (AWS eu-central-1, Frankfurt). [1] All invoices, clients and attachments stay in that region. [1] Workspaces on the Scale plan can ask support to move data to the other region. [2]",
+      "answer": "When you create a workspace you choose a data region: United States (AWS us-east-1) or European Union (AWS eu-central-1, Frankfurt). [1] All invoices, clients and attachments stay in that region. [1]",
       "cited": [
-        "help:data-security-and-residency#0",
-        "help:data-security-and-residency#1"
+        "help:data-security-and-residency#0"
       ]
     },
     {
@@ -500,7 +493,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.78,
-      "answer": "Logos can be PNG or SVG files up to 2 MB. [1]",
+      "answer": "Upload a logo under Settings > Branding. [1] Logos can be PNG or SVG files up to 2 MB. [1]",
       "cited": [
         "help:custom-branding#0"
       ]
@@ -515,7 +508,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "If an automatic card charge fails, Ledgerly retries it 1, 3 and 7 days after the first attempt. [1]",
+      "answer": "If an automatic card charge fails, Ledgerly retries it 1, 3 and 7 days after the first attempt. [1] The client gets an email after each failed attempt with a link to update their card. [1]",
       "cited": [
         "help:failed-payments-and-dunning#1"
       ]
@@ -530,9 +523,8 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.93,
-      "answer": "You can refund card and ACH payments that your clients made through Ledgerly Payments. [1] To refund a payment one of your clients made on an invoice, see Refunding a client payment. [2] Refunds can be issued up to 180 days after the original payment. [3]",
+      "answer": "To refund a payment one of your clients made on an invoice, see Refunding a client payment. [1] Refunds can be issued up to 180 days after the original payment. [2]",
       "cited": [
-        "help:refunding-client-payments#0",
         "help:refunds-policy#3",
         "help:refunding-client-payments#1"
       ]
@@ -547,7 +539,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "API v1 is deprecated and its sunset date is 31 December 2025. [1] After that, v1 requests return HTTP 410 Gone. [1] API v1 deprecation: It will keep working until its sunset date of 31 December 2025, after which v1 requests return HTTP 410 Gone. [2]",
+      "answer": "API v1 is deprecated and its sunset date is 31 December 2025. [1] API v1 is deprecated. [2] API v1 deprecation: It will keep working until its sunset date of 31 December 2025, after which v1 requests return HTTP 410 Gone. [2]",
       "cited": [
         "ticket:T-1023#0",
         "docs:release-notes/2025-05#1"
@@ -563,11 +555,10 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.83,
-      "answer": "API v2 returns amounts as integers in minor units, so 1250 means 12.50 US dollars. [1] API v2 returns all amounts as integers in minor units. [2] v2 uses the same API keys as v1. [3]",
+      "answer": "API v2 returns amounts as integers in minor units, so 1250 means 12.50 US dollars. [1] API v2 returns all amounts as integers in minor units. [2] API v1 returned decimal strings. [2]",
       "cited": [
         "ticket:T-1024#0",
-        "docs:guides/api-v2-migration#0",
-        "docs:guides/api-v2-migration#2"
+        "docs:guides/api-v2-migration#0"
       ]
     },
     {
@@ -606,11 +597,11 @@
       "question": "The PDF preview cuts a long line item across two pages in Safari. Is there a workaround?",
       "decision": "answered",
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
+      "fact_found": true,
+      "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "When an invoice has very long line item descriptions, the PDF preview in Safari 17 can cut a line across two pages. [1]",
+      "answer": "When an invoice has very long line item descriptions, the PDF preview in Safari 17 can cut a line across two pages. [1] The downloaded PDF is not affected. [1] Workaround: download the PDF instead of using the preview, or use Chrome or Firefox. [1]",
       "cited": [
         "docs:guides/known-issues#0"
       ]
@@ -625,10 +616,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.85,
-      "answer": "Verifying signatures: It is an HMAC-SHA256 of the raw request body, signed with your endpoint secret. [1] Reject requests where the signature does not match. [1] After switching to the raw body the signatures matched. [2]",
+      "answer": "Every webhook request has a Ledgerly-Signature header. [1] Verifying signatures: It is an HMAC-SHA256 of the raw request body, signed with your endpoint secret. [1] Reject requests where the signature does not match. [1]",
       "cited": [
-        "help:webhooks#2",
-        "ticket:T-1005#0"
+        "help:webhooks#2"
       ]
     },
     {
@@ -641,10 +631,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "This was a bug: late fees must not apply when the remaining balance is below 1.00. [1] Engineering fixed it in version 2025.03.2. [1] Late fees are added as a separate line item the day after the due date passes, and then once per period (weekly or monthly, as you choose) while the invoice stays unpaid. [2]",
+      "answer": "This was a bug: late fees must not apply when the remaining balance is below 1.00. [1] Engineering fixed it in version 2025.03.2. [1] We waived the fee on the invoice for the customer. [1]",
       "cited": [
-        "ticket:T-1013#0",
-        "help:late-fees#2"
+        "ticket:T-1013#0"
       ]
     },
     {
@@ -666,14 +655,17 @@
       "id": "q39",
       "type": "answerable",
       "question": "Client import shows strange symbols instead of letters. How do we fix it?",
-      "decision": "escalate",
+      "decision": "answered",
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.5,
-      "answer": "I don't know. The help centre, release notes and past tickets do not cover this well enough to answer safely. Escalate to tier 2.",
-      "cited": []
+      "fact_found": true,
+      "citation_ok": true,
+      "faithfulness": 1.0,
+      "confidence": 0.98,
+      "answer": "The import needs UTF-8. [1] The customer saved the file as CSV UTF-8 and the import worked. [1] If a row has the same email as an existing client, Ledgerly updates that client instead of creating a new one. [2]",
+      "cited": [
+        "ticket:T-1016#0",
+        "help:importing-clients#2"
+      ]
     },
     {
       "id": "q40",

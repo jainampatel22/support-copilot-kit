@@ -2,6 +2,7 @@
 # OPENAI_API_KEY is set (and then only redacted question and passage text).
 services:
   api:
+    image: support-copilot-api:${APP_VERSION:-local}
     build: .
     env_file: .env
     environment:
@@ -16,6 +17,7 @@ services:
     restart: unless-stopped
 
   web:
+    image: support-copilot-web:${APP_VERSION:-local}
     build:
       context: ./web
       args:
