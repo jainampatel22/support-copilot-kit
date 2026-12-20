@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Migrating from API v1 to API v2 | Ledgerly Docs</title></head>
+<body>
+<nav><a href="/">Docs home</a> <a href="/release-notes/">Release notes</a> <a href="/guides/">Guides</a></nav>
+<main>
+<h1>Migrating from API v1 to API v2</h1>
+<p class="meta">Published 2025-05-22</p>
+<h2>Amounts in minor units</h2>
+<p>API v2 returns all amounts as integers in minor units. For example 12.50 US dollars is returned as 1250. API v1 returned decimal strings.</p>
+<h2>Cursor pagination</h2>
+<p>List endpoints in v2 use cursor-based pagination with a next_cursor field instead of page numbers. Each page returns up to 100 records.</p>
+<h2>Authentication</h2>
+<p>v2 uses the same API keys as v1. Send the key in the Authorization header as a Bearer token. Query string keys are no longer accepted.</p>
+</main>
+<footer>Ledgerly Docs. Fictional product used for a reference build.</footer>
+</body>
+</html>
