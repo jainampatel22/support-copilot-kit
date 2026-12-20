@@ -10,3 +10,5 @@ web/next-env.d.ts
 web/tsconfig.tsbuildinfo
 evals/results/bug-*.json
 .DS_Store
+web/AGENTS.md
+web/CLAUDE.md
