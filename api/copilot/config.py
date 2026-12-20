@@ -41,6 +41,12 @@ def mode() -> str:
     return "openai" if openai_key() else "demo"
 
 
+def openai_base_url() -> str:
+    """Point at any OpenAI-compatible endpoint, for example one hosted in the
+    customer's own region."""
+    return os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+
+
 def openai_chat_model() -> str:
     return os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 

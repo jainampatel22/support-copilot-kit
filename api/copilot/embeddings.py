@@ -56,7 +56,7 @@ class OpenAIEmbedder:
         for i in range(0, len(texts), 96):
             body = json.dumps({"model": self.model, "input": texts[i:i + 96]}).encode()
             req = urllib.request.Request(
-                "https://api.openai.com/v1/embeddings",
+                f"{config.openai_base_url()}/embeddings",
                 data=body,
                 headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
             )

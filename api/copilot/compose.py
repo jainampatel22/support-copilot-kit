@@ -200,7 +200,7 @@ def compose_openai(index: HybridIndex, query: str, hits: list[Hit]) -> Compositi
         ],
     }).encode()
     req = urllib.request.Request(
-        "https://api.openai.com/v1/chat/completions",
+        f"{config.openai_base_url()}/chat/completions",
         data=body,
         headers={"Authorization": f"Bearer {config.openai_key()}", "Content-Type": "application/json"},
     )
