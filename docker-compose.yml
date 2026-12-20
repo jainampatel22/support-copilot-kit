@@ -1,0 +1,30 @@
+# Runs inside the customer's own cloud account. Nothing leaves it unless
+# OPENAI_API_KEY is set (and then only redacted question and passage text).
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      COPILOT_DB: /data/copilot.db
+      COPILOT_FIXTURES: /sources
+      COPILOT_CORS_ORIGINS: http://localhost:3301
+    volumes:
+      - copilot-data:/data           # SQLite index, traces, audit log
+      - ./fixtures:/sources:ro        # swap for the customer's exported docs and tickets
+    ports:
+      - "127.0.0.1:8301:8301"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args:
+        API_URL: http://api:8301
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3301:3301"
+    restart: unless-stopped
+
+volumes:
+  copilot-data:

@@ -1,3 +1,6 @@
+-include .env
+export
+
 PY ?= python3
 VENV := .venv
 VPY := $(CURDIR)/$(VENV)/bin/python
