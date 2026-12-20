@@ -1,0 +1,109 @@
+"""SQLite storage: documents, chunks (with embeddings), traces, drafts and the
+audit log. One file, so the whole index lives wherever the customer puts it."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS documents (
+  doc_id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  updated TEXT,
+  content_hash TEXT NOT NULL,
+  redactions TEXT NOT NULL DEFAULT '{}',
+  indexed_at REAL NOT NULL,
+  meta TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS chunks (
+  chunk_id TEXT PRIMARY KEY,
+  doc_id TEXT NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
+  ord INTEGER NOT NULL,
+  section TEXT NOT NULL,
+  text TEXT NOT NULL,
+  embedding BLOB,
+  embed_model TEXT
+);
+CREATE INDEX IF NOT EXISTS chunks_doc ON chunks(doc_id);
+CREATE TABLE IF NOT EXISTS traces (
+  trace_id TEXT PRIMARY KEY,
+  created_at REAL NOT NULL,
+  kind TEXT NOT NULL,
+  query TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drafts (
+  draft_id TEXT PRIMARY KEY,
+  trace_id TEXT NOT NULL,
+  created_at REAL NOT NULL,
+  customer_message TEXT NOT NULL,
+  draft_text TEXT NOT NULL,
+  status TEXT NOT NULL,
+  reviewed_by TEXT,
+  reviewed_at REAL,
+  final_text TEXT
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts REAL NOT NULL,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT NOT NULL DEFAULT '{}'
+);
+"""
+
+
+def connect(path: Path | str) -> sqlite3.Connection:
+    if str(path) != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+
+
+def audit(conn: sqlite3.Connection, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
+    conn.execute(
+        "INSERT INTO audit (ts, actor, action, target, detail) VALUES (?,?,?,?,?)",
+        (time.time(), actor, action, target, json.dumps(detail or {})),
+    )
+    conn.commit()
+
+
+def list_audit(conn: sqlite3.Connection, limit: int = 200) -> list[dict]:
+    rows = conn.execute("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return [{**dict(r), "detail": json.loads(r["detail"])} for r in rows]
+
+
+def save_trace(conn: sqlite3.Connection, trace_id: str, kind: str, query: str, decision: str, payload: dict) -> None:
+    conn.execute(
+        "INSERT INTO traces (trace_id, created_at, kind, query, decision, payload) VALUES (?,?,?,?,?,?)",
+        (trace_id, time.time(), kind, query, decision, json.dumps(payload)),
+    )
+    conn.commit()
+
+
+def get_trace(conn: sqlite3.Connection, trace_id: str) -> dict | None:
+    r = conn.execute("SELECT * FROM traces WHERE trace_id = ?", (trace_id,)).fetchone()
+    return {**dict(r), "payload": json.loads(r["payload"])} if r else None
+
+
+def list_traces(conn: sqlite3.Connection, limit: int = 50) -> list[dict]:
+    rows = conn.execute(
+        "SELECT trace_id, created_at, kind, query, decision FROM traces ORDER BY created_at DESC LIMIT ?", (limit,)
+    ).fetchall()
+    return [dict(r) for r in rows]
