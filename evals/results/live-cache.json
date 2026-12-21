@@ -1,0 +1,562 @@
+{
+ "022a73fc53f4de1059c023aa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Extra users on Growth cost $9 per user per month."
+ },
+ "054e03f80d73e4c1028ce56b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Open the invoice and look at the activity log to check when the email was sent, delivered, opened or bounced [2]."
+ },
+ "0b9e374a99c99831c873bb61": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A client portal magic link is valid for 7 days [1]."
+ },
+ "0d3624cd6dfdebe0146f2f2b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "After 10 failed sign-in attempts in a row, the account is locked for 30 minutes [1]."
+ },
+ "0fd94e3938007ca182c3631b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Yes, we support Okta as an identity provider [4]."
+ },
+ "119788d4d1aee8555dd2d57c": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The new Owner must accept the transfer by email within 48 hours [1]."
+ },
+ "13898953524b76488561d7ec": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Starter costs $19 per month [3]."
+ },
+ "15693cb1074f1d9f36a33565": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "When you turn on 2FA, Ledgerly shows 10 single-use recovery codes [1]."
+ },
+ "185b1ae25c7fb0d3eba31d12": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Each file can have up to 5,000 rows [4]."
+ },
+ "18b0fea81ea2a9df3c367c4e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You can apply up to 3 taxes to a single line item [1]."
+ },
+ "19a09c73f22c884bc0cefa6a": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You must accept the ownership transfer by email within 48 hours [1] [2]."
+ },
+ "1a37b271bc0ea7a176d7f2aa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Accountants cannot delete invoices [1]."
+ },
+ "215a86e307029811b44e311a": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "At the time magic links expired after 24 hours [1]. Since the March 2025 release links are valid for 7 days [1]."
+ },
+ "23f6e5b3c34f04956202cdcd": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "No, the sync is one-way, from Ledgerly to Xero [1]."
+ },
+ "2684c1aba5aa6c94e532bf97": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "282bb8f7b1913a89fa373521": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A workspace can have up to 10 active API keys [1]."
+ },
+ "28f51cdb6bf65b4d4c97aaee": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Downgrades take effect at the end of the current billing cycle [1]. You keep the features of your current plan until then [1]."
+ },
+ "2a193ca5bd86608fe4fbc7de": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The workaround is to download the PDF instead of using the preview, or use Chrome or Firefox [1]. The downloaded PDF is not affected [1]."
+ },
+ "30c1d0c9bef116e4a9af05f0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Every new workspace starts with a 14-day free trial of the Growth plan [1]. You do not need a credit card to start the trial [1]."
+ },
+ "321f4439e0428ceb2e6431f2": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoice numbers are never reused, even if you delete or void an invoice [1]. This keeps your records audit-friendly [1]."
+ },
+ "328f87837a1e46e2f58e2d94": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "3ba3d5dd385f75946e1763e2": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "After a payment is recorded, the invoice is locked [2]. To correct a paid invoice, issue a credit note and a new invoice [2]."
+ },
+ "3c382771f58ac0e195b56ff0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The sunset date for API v1 is 31 December 2025 [1]."
+ },
+ "3d648967e14f836c97efe9b4": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The usual cause is that the server parsed the JSON body and serialised it again before computing the HMAC, which changes whitespace and key order [2]. The signature must be computed over the raw request body bytes [2]."
+ },
+ "3e367dec860556edaf3fd780": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "3ee5ba6ede68f385b2b8d1b8": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "If your endpoint does not return a 2xx status within 10 seconds, Ledgerly retries the delivery up to 8 times over 24 hours with exponential backoff [3]. Failed webhook deliveries are now retried up to 8 times over 24 hours [1]."
+ },
+ "3f41c43db6e82639037ec133": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The sunset date for API v1 is 31 December 2025 [1]."
+ },
+ "3f90e1209e3b1716dcecf06e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date [1]. After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew [1]."
+ },
+ "432bae459a5a43726e0ad8ed": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "ACH payments cost 0.8% per transaction, capped at $5 per payment [1]."
+ },
+ "44ec4bfbdaa99f2b5516f9ec": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoice numbers are never reused, even if you delete or void an invoice [2]. This ensures that your records remain audit-friendly [2]."
+ },
+ "476f1e32556b47a597fb94e1": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "API v2 returns all amounts as integers in minor units, whereas API v1 returned decimal strings [2]. For example, 12.50 US dollars is returned as 1250 [2]."
+ },
+ "47a4919eb781940963c1fc0e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Accountants cannot delete invoices."
+ },
+ "4939e5d983bbd803bc3ad585": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Data stored in the European Union region is located in AWS eu-central-1, Frankfurt [1]."
+ },
+ "4ea1eaa170623c8e1b84d16d": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The import needs UTF-8 because Excel had saved the file as UTF-16 [1]. The customer saved the file as CSV UTF-8 and the import worked [1]."
+ },
+ "4ef6fb948af85270b32763db": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The footer can only be turned off on Growth and Scale."
+ },
+ "4f1d7ade434cd00bb4b8ecef": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A client portal magic link is valid for 7 days [1]. Before the March 2025 release, they expired after 24 hours [2]."
+ },
+ "512452b38aa3b3c83349ad72": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "5307dcf6016dc13b42eb5aaf": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Yes, the Owner can always sign in with a password as a break-glass account when SSO is enforced [1]."
+ },
+ "5ab6cf319d412895ad84f3ab": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "After 10 failed sign-in attempts in a row, the account is locked for 30 minutes [1]."
+ },
+ "5c2637cb554b6e95c493e1aa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A late fee is never applied to an invoice that is partly paid if the remaining balance is below 1.00 in the invoice currency [2]."
+ },
+ "5ca73c537ebd174db268ac4c": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Logos can be PNG or SVG files up to 2 MB [1, 2]."
+ },
+ "5fdc5bc7aebbac1ec087dd60": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Failed webhook deliveries are retried up to 8 times [1]."
+ },
+ "615931a392a5922742b9e2aa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date [1]. After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew [1]. Additionally, Tier 2 may approve a prorated refund of an annual plan after the 30-day window when the workspace sent no invoices in the last 60 days [4]."
+ },
+ "61ecdbcffdbb31fb8ec43dd6": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Accountants cannot delete invoices [1]."
+ },
+ "635d9ca4044832b93c679b2b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date [1]. After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew [1]."
+ },
+ "669e75f69e2efdf6a6403a8e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card refunds show on the statement in 5 to 7 business days [1]."
+ },
+ "6840d3c11458348e5a622930": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A percentage fee can be at most 5% per period [1]."
+ },
+ "69996dd4bd8f43868b38da75": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Sync is one-way, from Ledgerly to Xero [1]."
+ },
+ "6b457a08f066cf8dbabc1a6d": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Planned maintenance happens on Sundays between 02:00 and 04:00 UTC [2]. Most maintenance causes no downtime [2]. If downtime is expected, a notice is posted on the status page at least 72 hours in advance [2]."
+ },
+ "6b82b78b3868149babf4fe58": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "90 days after the subscription ends, the workspace and all invoices, clients and payment records are permanently deleted [3]. This deletion cannot be undone [3]."
+ },
+ "6be644580ce020d9afad0e25": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "6f6b29144123420464f1d2e4": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Workspaces on the Scale plan can ask support to move data to the other region [1]. The move takes up to 5 business days and the workspace is read-only for about 2 hours during the switch [1]."
+ },
+ "6fa5f94843a0796d501eb101": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The Xero integration is one-way, from Ledgerly to Xero [1, 2]. Payments recorded in Xero do not sync back [1]."
+ },
+ "6fdf7f8bed97874121e3796f": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Delete API keys you no longer use from Settings > Developers [1]."
+ },
+ "72c6c7329902c18b006f1392": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "737173cf43a141f16a1c098c": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Each invite link is valid for 72 hours [1]."
+ },
+ "73f4d962f4f86a3d8fac5688": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoices and emails on the Starter plan show a small \"Sent with Ledgerly\" footer [2]. You can only turn it off on Growth and Scale under Settings > Branding [2]."
+ },
+ "74fb9018646902d54daa77db": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "ACH payments take 3 to 5 business days to clear [1]."
+ },
+ "75350d4b16261c87256b5c97": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "We accept Visa, Mastercard, American Express and Discover [1]."
+ },
+ "75a52d39b1010bc59338047b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Failed webhook deliveries are retried up to 8 times [1]."
+ },
+ "772eb6e313ee68c8684ef925": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "788f71d271b8ba860e2d3342": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "For clients outside the US, add your bank details to the invoice footer and record the payment manually when it arrives [2]. Manually recorded payments do not have a fee [2]."
+ },
+ "79eaa415baa86d04bd2c000f": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Planned maintenance happens on Sundays between 02:00 and 04:00 UTC [1]."
+ },
+ "7bd9caf30081f52a3366ef86": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Every new workspace starts with a 14-day free trial of the Growth plan [1]. You do not need a credit card to start the trial [1]."
+ },
+ "7c717616727b5e5ac7548efe": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Planned maintenance happens on Sundays between 02:00 and 04:00 UTC [2]. Most maintenance causes no downtime, but if downtime is expected, a notice is posted on the status page at least 72 hours in advance [2]."
+ },
+ "7e8fcec46fbc232e72b7dc26": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The API rate limit on the Scale plan is 600 requests per minute per key [1]."
+ },
+ "7f3c4109e4861e1a9aa5903c": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Multi-currency invoicing now supports 36 currencies [1]. You can send invoices in 36 currencies [2]."
+ },
+ "806da81147d5b8c0379dac3a": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Exchange rates are updated once a day at 16:00 CET using European Central Bank reference rates [1]."
+ },
+ "81195cd7264839207703a441": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoice numbers are never reused, even if you delete or void an invoice [1]. This keeps your records audit-friendly [1]."
+ },
+ "81bb7cb08d3b24fccda3baf2": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "833332cc3b31b3a4ccfafdaa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Clients sign in to the portal with a magic link sent by email [1]. Clients do not need a password [3]."
+ },
+ "86a71dc9665136751cf41e6d": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Your scheduled downgrade did not happen because your workspace had more users than the new plan allowed [1, 2]."
+ },
+ "89312bae66722e35bd5b0019": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Yes, that was a bug [1]. A late fee is never applied to an invoice that is partly paid if the remaining balance is below 1.00 in the invoice currency [2]. Engineering fixed this issue in version 2025.03.2 [1]."
+ },
+ "8ad11008bae29f729e5c913e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "8f5ac9b0759bf29ce265684a": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "If you have more users than the new plan allows and do not remove them before the downgrade date, the downgrade is cancelled [1]."
+ },
+ "8f824086cafdbe7e3745ffb0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Ledgerly has a SOC 2 Type II report, which is shared under a non-disclosure agreement on any plan [2]."
+ },
+ "904a10f95bf49cd0a6277d10": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A pending VIES VAT check is retried every 6 hours [1]."
+ },
+ "934233ad92670ecd1657cbab": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "954cffc7d755c2880356a407": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "95e163e3d0cf2e31f6ee56c9": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Only one QuickBooks company can be connected per workspace [1]. A second workspace is recommended for a second company [1]."
+ },
+ "9990dc512ebcfbb9d9dc4f75": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "9b197a40b669dfab808c9e12": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Growth costs $49 per month [2]."
+ },
+ "9dc818d6e0f6acf8493ba4ed": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoice numbers are never reused, even if you delete or void an invoice [1]."
+ },
+ "a09ffa1d7024a5fd33c0a542": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "If you lost your device and your recovery codes, the workspace Owner can reset 2FA for you from Settings > Team [2]."
+ },
+ "a2947b25fbfc3a286ca571a8": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Recurring invoices are created and sent at 09:00 in your workspace time zone on the scheduled day [1]."
+ },
+ "a56342069cd1b3783aa9c526": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "When reminders are on, Ledgerly sends a reminder 3 days before the due date, on the due date, and 7 days after the due date [2]."
+ },
+ "a623eba08cd307e781d8a2f0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Logos can be PNG or SVG files up to 2 MB [1]."
+ },
+ "a71044271720a7892c441caf": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Failed webhook deliveries are retried up to 8 times over 24 hours [1]."
+ },
+ "a91ef2a9db3e0b870ca1c71c": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "ab7798ce013926d756bf9247": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The Xero integration is one-way, from Ledgerly to Xero [1, 2]. Payments recorded in Xero do not sync back to Ledgerly [1]."
+ },
+ "ab783a3f437acf26d11da5e7": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "After a payment is recorded, the invoice is locked [1]. To correct a paid invoice, issue a credit note and a new invoice [1]."
+ },
+ "b08ae6ca2d445ceff17cb1b3": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "If you lost your device and your recovery codes, the workspace Owner can reset 2FA for you from Settings > Team [1]."
+ },
+ "b47c067805eaf579d6b38e1d": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You can apply up to 3 taxes to a single line item [1]."
+ },
+ "b47c435bff3a9dd19b3a7ed9": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Clients sign in to the portal with a magic link sent by email [1]. Clients do not need a password [3]."
+ },
+ "b5317c01c485b7a4eed4e4e8": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "SCIM user provisioning is not supported yet [1]."
+ },
+ "b672fac0ede6db17b42440a4": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You can re-enabled the endpoint under Settings > Developers > Webhooks [1]. Then, use Replay failed, which resends failed events from the last 72 hours [1]."
+ },
+ "b6e4f73b4370da7ad34f91d6": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "When you resume a recurring invoice schedule, missed dates during the pause are skipped and not back-filled [1]."
+ },
+ "b7dd552526c4940933900eaa": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoices, clients and payments sync from Ledgerly to QuickBooks every 15 minutes [1]. Payments recorded in QuickBooks also sync back to Ledgerly, so payment sync is two-way [1]."
+ },
+ "b8e2b168fb3074ac9ab7d5f1": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Ledgerly retries automatic card charges 1, 3 and 7 days after the first attempt [1]."
+ },
+ "b95fd535deaf063127e102a1": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Ledgerly will retry the webhook delivery up to 8 times over 24 hours before marking the endpoint as failing [4]."
+ },
+ "bb7c64c3b0c94f2b4d43194a": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Failed webhook deliveries are now retried up to 8 times over 24 hours [1]."
+ },
+ "bcf1fbb20eaaa6327b56735e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "For clients outside the US, add your bank details to the invoice footer and record the payment manually when it arrives [4]. Manually recorded payments do not have a fee [4]."
+ },
+ "be0babf9c7804e2baf6703fd": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You can create up to 50 invoices in one request using the bulk invoice endpoint [1]."
+ },
+ "be57bccb206996dfa0da4dfe": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Magic links are valid for 7 days [1]."
+ },
+ "c2ffcc0366fcde15b5db09a4": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "c7c37acc5c4362e439f5ffea": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Only one QuickBooks company can be connected to a workspace [1]."
+ },
+ "c8728936ad17739c45adbcac": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You can create up to 50 invoices in one bulk API request [1]."
+ },
+ "ca55db48f175e8cf45dcbd09": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "ca758e35d29fe28fa515d49b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards [1]. International cards cost an extra 1% [1]. There is no monthly fee for Ledgerly Payments [1]."
+ },
+ "cb0682d23114d7a3d8ff4478": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards [1]. International cards cost an extra 1% [1]. There is no monthly fee for Ledgerly Payments [1]."
+ },
+ "cc62cef818014e1313de0f55": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Downgrades take effect at the end of the current billing cycle [1]. You keep the features of your current plan until that time [1]."
+ },
+ "cffadb0e0b91dbe4f8e57dbf": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Invoices, clients and payments sync from Ledgerly to QuickBooks every 15 minutes [1]."
+ },
+ "d379079583e3acbe47221b35": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "There are 4 invoice PDF templates: Classic, Modern, Compact and Minimal [1]."
+ },
+ "d3b0e208b7a2165e77c38154": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Refunds can be issued up to 180 days after the original payment [3]."
+ },
+ "d570d504aca6f40ad43a5dc3": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "d8e00286db7280c4c43d31de": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "After a payment is recorded, the invoice is locked [3]. To correct a paid invoice, you need to issue a credit note and a new invoice [3]."
+ },
+ "d997427342d200b97aa97e46": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The refund usually appears on your statement within 5 to 7 business days [1]."
+ },
+ "d9fd9d7e08a74f09f8567ed3": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Annual subscriptions can be refunded in full if you ask within 30 days of the payment date [1]. After 30 days, annual plans are not refundable, but you can cancel so the plan does not renew [1]. Additionally, Tier 2 may approve a prorated refund of an annual plan after the 30-day window when the workspace sent no invoices in the last 60 days [3]."
+ },
+ "db5856ea5c2835c6a928db1b": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Recurring invoices are created and sent at 09:00 in your workspace time zone on the scheduled day [1, 2]."
+ },
+ "dc48e51fecbb56acf9c8f968": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Encrypted backups are kept for 35 days [1]."
+ },
+ "dda9ddac297064803a5c3827": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Each invite link is valid for 72 hours [1]."
+ },
+ "decacd9db673ae894322a2a9": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The workaround is to download the PDF instead of using the preview, or use Chrome or Firefox [1]. The downloaded PDF is not affected [1]."
+ },
+ "e0481f149b954bb243d226fd": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Two-factor authentication is optional for Owners and can be skipped [1]."
+ },
+ "e289fdbf1da120ff3a69eb67": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "SCIM user provisioning is not supported yet [1]."
+ },
+ "e2fceb64da6f1b73a1094521": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards [3]. International cards cost an extra 1% [3]. There is no monthly fee for Ledgerly Payments [3]."
+ },
+ "e3c754671ba2cf982fe4e304": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "The refund usually appears on your statement within 5 to 7 business days [1]."
+ },
+ "e4b4d0aa17f89b5d8fb69229": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Your data in the European Union region is stored in AWS eu-central-1, Frankfurt [1]."
+ },
+ "e5a462178a61e577a1c771c0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card refunds show on the statement in 5 to 7 business days [1]."
+ },
+ "e9a8dece64a7b41b931be213": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "You did not lose the events because you can use Replay failed, which resends failed events from the last 72 hours [1]."
+ },
+ "e9dd99768e6319394a225f32": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "ee86dc41e17e102194a3a3f7": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "No, you cannot edit an invoice after a payment is recorded because the invoice is locked [2]. To correct a paid invoice, you must issue a credit note and a new invoice [2]."
+ },
+ "eeb1f815904f2d6e3e18834e": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "A pending VIES VAT check is retried every 6 hours [1]."
+ },
+ "f161b1c916022e4b2deb63d1": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards [1]. International cards cost an extra 1% [1]. There is no monthly fee for Ledgerly Payments [1]."
+ },
+ "f1b4d8bc6718298bbdc786f0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Accountants cannot delete invoices [1]."
+ },
+ "f6db837c79a62f92290cb460": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "Refunds can be issued up to 180 days after the original payment [3]."
+ },
+ "f7bb77c17bcfbc07229867f5": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "No, that is no longer correct [2]. On the Scale plan, the API rate limit is now 600 requests per minute per key [1][2]."
+ },
+ "f99f09af2d49eb509d0ff668": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "We accept Visa, Mastercard, American Express and Discover [1]."
+ },
+ "fd30a99d954c64d7126317e2": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "INSUFFICIENT"
+ },
+ "fd4c0b490c59c2ce9448d225": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "SAML single sign-on (SSO) is available on the Scale plan. [1]"
+ },
+ "fd525c9c6b0b00e9497064b0": {
+  "model": "gemini-3.5-flash-lite",
+  "text": "ACH payments take 3 to 5 business days to clear [1]."
+ }
+}
