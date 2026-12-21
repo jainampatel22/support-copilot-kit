@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import backup, config, customer, metrics, store
 from .embeddings import static_status
 from .obs import REQUEST_ID, Timer, log, new_request_id, setup_logging
+from .retrieval import vector_status
 from .service import Copilot
 from .tools import TOOLS, SourceType
 
@@ -25,6 +26,16 @@ setup_logging()
 CUSTOMER = customer.current()
 # The index should be re-built at least this often (nightly cron). Older means the cron stopped.
 STALE_AFTER_S = int(os.getenv("COPILOT_STALE_AFTER_S", str(2 * 86400)))
+
+# A damaged database file stops the API at startup with exit code 3, which systemd does not
+# restart-loop on (RestartPreventExitStatus=3). Serving on it gave 503s and a green health (December drill).
+_db_file = config.db_path()
+if _db_file.exists():
+    _problem = backup.integrity(_db_file, quick=True)
+    if _problem != "ok":
+        log("db_corrupt", logging.CRITICAL, db=str(_db_file), error=_problem[:300],
+            fix="Do not delete it. Stop here and restore the latest good backup: see 'Restore' in docs/RUNBOOK.md")
+        raise SystemExit(3)
 
 app = FastAPI(title="support-copilot-kit", version="0.3.0")
 app.add_middleware(
@@ -115,6 +126,10 @@ def health():
     try:
         last = c.conn.execute("SELECT MAX(ran_at) FROM source_runs").fetchone()[0]
         index_age = round(time.time() - last) if last else None
+        # Reading one table is not enough: in the drill a damaged file still answered this query.
+        quick = backup.integrity(config.db_path(), quick=True)
+        if quick != "ok":
+            db = f"error: database damaged: {quick[:200]}"
     except sqlite3.Error as exc:
         db = f"error: {exc}"
     status_ = c.index_status() if db == "ok" else {"status": "unknown", "sources": []}
@@ -125,6 +140,10 @@ def health():
         problems.append("a source failed in the last re-index")
     if index_age is not None and index_age > STALE_AFTER_S:
         problems.append(f"index is {index_age} s old (limit {STALE_AFTER_S} s)")
+    if vector_status():
+        problems.append(f"keyword search only: {vector_status()}")
+    if c.index.stale_vectors and config.mode() == "openai":
+        problems.append(f"{c.index.stale_vectors} chunks have vectors from another model; re-index to refresh them")
     status = "down" if db != "ok" else "degraded" if problems else "ok"
     body = {
         "status": status,
@@ -209,8 +228,14 @@ def feedback_list() -> dict:
 
 
 @app.post("/api/reindex")
-def reindex(agent_name: str = "Support agent") -> dict:
-    return copilot().reindex(actor=agent_name).as_dict()
+def reindex(agent_name: str = "Support agent", allow_removals: bool = False) -> dict:
+    """allow_removals: accept a run that deletes more than the configured share of a source."""
+    stats = copilot().reindex(actor=agent_name, allow_removals=allow_removals).as_dict()
+    log("reindex_finished", logging.WARNING if any(s["status"] != "ok" for s in stats["sources"]) else logging.INFO,
+        **{k: stats[k] for k in ("added", "updated", "removed", "chunks_written", "seconds")},
+        sources={s["source"]: s["status"] for s in stats["sources"]}, quarantined=len(stats["quarantined"]),
+        warnings=stats["warnings"])
+    return stats
 
 
 @app.get("/api/drafts")

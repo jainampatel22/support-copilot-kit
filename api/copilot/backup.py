@@ -110,7 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"backup ok: {target} {counts(target)}")
     elif a.cmd == "check":
         result = integrity(db)
-        print(f"{db}: {result}" + (f" {counts(db)}" if result == "ok" else ""))
+        lines = result.splitlines()
+        shown = "\n".join(lines[:4]) + (f"\n... {len(lines) - 4} more lines" if len(lines) > 4 else "")
+        print(f"{db}: {shown}" + (f" {counts(db)}" if result == "ok" else ""))
         return 0 if result == "ok" else 1
     else:
         aside = restore(a.file, db)
