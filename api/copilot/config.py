@@ -50,22 +50,29 @@ def openrouter_key() -> str | None:
     return key or None
 
 
+def gemini_key() -> str | None:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    return key or None
+
+
 def mode() -> str:
     """Who writes answers. "demo" runs fully offline and deterministic (extractive answers).
-    "openrouter" or "openai" means a model writes the answer from the passages the guard
-    accepted (see llm.py). OpenRouter wins when both keys are set. COPILOT_MODE=demo forces
-    demo even with a key."""
+    "openrouter", "gemini" or "openai" means a model writes the answer from the passages the guard
+    accepted (see llm.py). Order: OPENROUTER_API_KEY, then GEMINI_API_KEY, then OPENAI_API_KEY.
+    COPILOT_MODE=demo forces demo even with a key."""
     forced = os.getenv("COPILOT_MODE", "").strip().lower()
     if forced == "demo":
         return "demo"
     if openrouter_key():
         return "openrouter"
+    if gemini_key():
+        return "gemini"
     return "openai" if openai_key() else "demo"
 
 
 def embed_mode() -> str:
     """Who embeds chunks. "openai" only with OPENAI_API_KEY (OpenRouter serves no embeddings for
-    most models), else "local": the hashing embedder or the small static model."""
+    most models, and Gemini never gets them), else "local": the hashing embedder or the small static model."""
     return "openai" if openai_key() and os.getenv("COPILOT_MODE", "").strip().lower() != "demo" else "local"
 
 

@@ -27,15 +27,17 @@ class Breaker:
     def skip(self) -> bool:
         """True while inside the retry pause after a failure."""
         with self._lock:
-            return bool(self.state) and time.time() - self.state["last_try"] < RETRY_AFTER_S
+            return bool(self.state) and time.time() - self.state["last_try"] < self.state.get("pause_s", RETRY_AFTER_S)
 
-    def failed(self, provider: str, exc: BaseException, during: str) -> None:
+    def failed(self, provider: str, exc: BaseException, during: str, pause_s: float | None = None) -> None:
+        """pause_s: how long the provider asked us to wait (a 429's retry delay), else RETRY_AFTER_S."""
         now = time.time()
         bump(self.metric, provider)
         with self._lock:
             first = not self.state
             self.state.update({"since": self.state.get("since", now), "last_try": now,
-                               "error": f"{type(exc).__name__}: {exc}"[:200], "provider": provider})
+                               "error": f"{type(exc).__name__}: {exc}"[:200], "provider": provider,
+                               "pause_s": pause_s or RETRY_AFTER_S})
         log(f"{self.metric.removesuffix('_errors')}_failed", logging.ERROR if first else logging.WARNING,
             provider=provider, error=str(exc)[:200], during=during, fallback=self.fallback)
 
