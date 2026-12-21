@@ -7,18 +7,30 @@ embedding model changes.
 
 A broken source never wipes the index. If a source fails to load, or loads
 with errors, or suddenly returns zero documents, nothing from it is deleted
-this run and its status says why (see the source_runs table)."""
+this run and its status says why (see the source_runs table). The same holds
+when a run would delete more than ingest.max_removal_share of a source: a
+half-synced export folder must not wipe the help centre (December drill).
+
+Sentences that look like instructions to an AI are cut out before chunking
+and recorded on the document (see injection.py).
+
+If the embedding provider is down, chunks are stored without vectors and
+keyword search still finds them; the next re-index fills the vectors in."""
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
 import time
 from dataclasses import dataclass, field
 
 from .chunking import chunk_document
 from .connectors import RawDoc, SourceError
+from . import customer
 from .embeddings import get_embedder, pack
+from .injection import quarantine
+from .obs import log
 from .redact import pattern_names, redact
 
 
@@ -30,6 +42,8 @@ class IngestStats:
     removed: int = 0
     chunks_written: int = 0
     reembedded: int = 0
+    quarantined: list = field(default_factory=list)  # {"doc_id", "sentences"} for injection-like text
+    warnings: list = field(default_factory=list)
     redactions: dict = field(default_factory=lambda: {k: 0 for k in pattern_names()})
     sources: list = field(default_factory=list)  # one status dict per source
     seconds: float = 0.0
@@ -57,10 +71,23 @@ def _load(connector) -> tuple[list[RawDoc], list[str], bool]:
         return [], [f"{type(exc).__name__}: {exc}"], True
 
 
-def _write_doc(conn: sqlite3.Connection, doc: RawDoc, title: str, body: str, digest: str, counts: dict, embedder) -> int:
+def _embed(embedder, texts: list[str], stats: IngestStats) -> list | None:
+    """Vectors, or None when the provider fails: the chunks are still stored and keyword-searchable."""
+    try:
+        return embedder.embed(texts)
+    except Exception as exc:  # network, auth, timeout: the provider is not ours to fix here
+        msg = f"embedding provider failed ({type(exc).__name__}: {exc}); stored chunks without vectors"
+        if msg not in stats.warnings:
+            stats.warnings.append(msg)
+            log("embedding_failed", logging.WARNING, provider=embedder.name, error=str(exc), during="ingest")
+        return None
+
+
+def _write_doc(conn: sqlite3.Connection, doc: RawDoc, title: str, body: str, digest: str, counts: dict, embedder,
+               stats: IngestStats, meta: dict) -> int:
     chunks = chunk_document(doc.doc_id, body)
     # Title and section go into the embedded text so short sections still match.
-    vectors = embedder.embed([f"{title}. {c.section}. {c.text}" for c in chunks])
+    vectors = _embed(embedder, [f"{title}. {c.section}. {c.text}" for c in chunks], stats)
     conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc.doc_id,))
     conn.execute(
         """INSERT INTO documents (doc_id, source, source_type, title, url, updated, content_hash, redactions,
@@ -71,11 +98,12 @@ def _write_doc(conn: sqlite3.Connection, doc: RawDoc, title: str, body: str, dig
            redactions=excluded.redactions, indexed_at=excluded.indexed_at, meta=excluded.meta,
            visibility=excluded.visibility""",
         (doc.doc_id, doc.source, doc.source_type, title, doc.url, doc.updated, digest, json.dumps(counts),
-         time.time(), json.dumps(doc.meta), doc.visibility),
+         time.time(), json.dumps(meta), doc.visibility),
     )
     conn.executemany(
         "INSERT INTO chunks (chunk_id, doc_id, ord, section, text, embedding, embed_model) VALUES (?,?,?,?,?,?,?)",
-        [(c.chunk_id, c.doc_id, c.ord, c.section, c.text, pack(v), embedder.name) for c, v in zip(chunks, vectors)],
+        [(c.chunk_id, c.doc_id, c.ord, c.section, c.text, pack(vectors[i]) if vectors else None,
+          embedder.name if vectors else None) for i, c in enumerate(chunks)],
     )
     return len(chunks)
 
@@ -94,10 +122,24 @@ def _source_run(conn: sqlite3.Connection, connector, kind: str, status: str, loa
     return row
 
 
-def ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool = False) -> IngestStats:
+def ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool = False,
+           allow_removals: bool = False) -> IngestStats:
     """prune_unknown: the connectors are the full customer config, so documents
-    from sources no longer in it are removed."""
+    from sources no longer in it are removed.
+    allow_removals: accept a run that deletes more than max_removal_share of a source.
+    Runs in one transaction: an error part way rolls everything back."""
+    try:
+        stats = _ingest(conn, connectors, prune_unknown, allow_removals)
+    except BaseException:
+        conn.rollback()
+        raise
+    conn.commit()
+    return stats
+
+
+def _ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool, allow_removals: bool) -> IngestStats:
     start = time.perf_counter()
+    max_share = customer.current().ingest.max_removal_share
     stats = IngestStats()
     embedder = get_embedder()
 
@@ -122,12 +164,19 @@ def ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool = Fal
             counts = {k: body.counts.get(k, 0) + title.counts.get(k, 0) for k in body.counts}
             for k, v in counts.items():
                 stats.redactions[k] = stats.redactions.get(k, 0) + v
-            digest = _hash(doc, body.text, title.text)
+            text, removed = quarantine(body.text)
+            meta = dict(doc.meta)
+            if removed:
+                meta["quarantined"] = [r[:200] for r in removed]
+                stats.quarantined.append({"doc_id": doc.doc_id, "sentences": len(removed)})
+                log("injection_quarantined", logging.WARNING, doc_id=doc.doc_id, source=connector.name,
+                    sentences=len(removed), first=removed[0][:120])
+            digest = _hash(doc, text, title.text)
             row = conn.execute("SELECT content_hash FROM documents WHERE doc_id = ?", (doc.doc_id,)).fetchone()
             if row and row["content_hash"] == digest:
                 stats.unchanged += 1
                 continue
-            stats.chunks_written += _write_doc(conn, doc, title.text, body.text, digest, counts, embedder)
+            stats.chunks_written += _write_doc(conn, doc, title.text, text, digest, counts, embedder, stats, meta)
             if row:
                 stats.updated += 1
             else:
@@ -140,6 +189,13 @@ def ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool = Fal
             continue
         stale = [r["doc_id"] for r in conn.execute("SELECT doc_id FROM documents WHERE source = ?", (connector.name,))
                  if r["doc_id"] not in seen]
+        if stale and not allow_removals and len(stale) > max_share * existing:
+            msg = (f"this run would remove {len(stale)} of {existing} documents ({len(stale) / existing:.0%}), "
+                   f"more than the {max_share:.0%} limit; kept them. If the source really shrank, re-index with "
+                   f"allow_removals")
+            log("removal_blocked", logging.WARNING, source=connector.name, would_remove=len(stale), existing=existing)
+            stats.sources.append(_source_run(conn, connector, kind, "incomplete", len(docs), [msg]))
+            continue
         for doc_id in stale:
             conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
             conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
@@ -162,15 +218,13 @@ def ingest(conn: sqlite3.Connection, connectors: list, prune_unknown: bool = Fal
            WHERE c.embed_model IS NOT ?""",
         (embedder.name,),
     ).fetchall()
-    if old:
-        vectors = embedder.embed([f"{r['title']}. {r['section']}. {r['text']}" for r in old])
+    vectors = _embed(embedder, [f"{r['title']}. {r['section']}. {r['text']}" for r in old], stats) if old else None
+    if vectors:
         conn.executemany(
             "UPDATE chunks SET embedding = ?, embed_model = ? WHERE chunk_id = ?",
             [(pack(v), embedder.name, r["chunk_id"]) for r, v in zip(old, vectors)],
         )
         stats.reembedded = len(old)
-
-    conn.commit()
     stats.seconds = round(time.perf_counter() - start, 3)
     return stats
 

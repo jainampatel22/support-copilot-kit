@@ -17,7 +17,8 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_DIR = REPO_ROOT / "config" / "customers"
+# On a VM the YAML can live outside the release, e.g. /etc/support-copilot/customers.
+CONFIG_DIR = Path(os.getenv("COPILOT_CONFIG_DIR", REPO_ROOT / "config" / "customers"))
 
 Visibility = Literal["public", "internal"]
 SourceType = Literal["help_centre", "release_notes", "guide", "ticket", "runbook"]
@@ -62,6 +63,12 @@ class GuardConfig(BaseModel):
     min_top_bm25: float = Field(default=4.0, ge=0.0)
 
 
+class IngestConfig(BaseModel):
+    # A re-index that would delete more than this share of a source's documents is held back:
+    # a half-copied export looks exactly like a mass deletion. Re-run with allow_removals to accept it.
+    max_removal_share: float = Field(default=0.2, ge=0.0, le=1.0)
+
+
 class EscalationConfig(BaseModel):
     target: str = Field(min_length=1)
 
@@ -74,6 +81,7 @@ class CustomerConfig(BaseModel):
     sources: list[SourceConfig] = Field(min_length=1)
     redaction: RedactionConfig = RedactionConfig()
     guard: GuardConfig = GuardConfig()
+    ingest: IngestConfig = IngestConfig()
     escalation: EscalationConfig
 
     @model_validator(mode="after")
@@ -96,6 +104,7 @@ class CustomerConfig(BaseModel):
             "workspace_label": self.workspace_label,
             "escalation_target": self.escalation.target,
             "guard": self.guard.model_dump(),
+            "ingest": self.ingest.model_dump(),
             "redaction_patterns": ["email", "phone", "card"] + [p.name for p in self.redaction.custom_patterns],
             "sources": [{"name": s.name, "kind": s.kind, "visibility": s.visibility} for s in self.sources],
         }
