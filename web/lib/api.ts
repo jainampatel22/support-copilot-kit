@@ -27,3 +27,17 @@ export function formatTime(ts: number): string {
     second: "2-digit",
   });
 }
+
+export function timeAgo(ts: number): string {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
+
+export const DECISION_PILL: Record<string, { label: string; cls: string }> = {
+  answered: { label: "Answered", cls: "pill-ok" },
+  escalate: { label: "Escalate", cls: "pill-warn" },
+  declined: { label: "Declined", cls: "pill-bad" },
+};

@@ -96,3 +96,37 @@ export interface Health {
   chunks: number;
   embedder: string;
 }
+
+export interface DraftRow {
+  draft_id: string;
+  trace_id: string;
+  created_at: number;
+  customer_message: string;
+  draft_text: string;
+  status: "pending_review" | "approved" | "rejected";
+  reviewed_by: string | null;
+  reviewed_at: number | null;
+  final_text: string | null;
+  decision: string | null;
+}
+
+export interface TraceRow {
+  trace_id: string;
+  created_at: number;
+  kind: "answer" | "draft";
+  query: string;
+  decision: "answered" | "escalate" | "declined";
+}
+
+export interface EvalRun {
+  ran_at: string;
+  engine: string;
+  bugs: string[];
+  metrics: Record<string, number>;
+  thresholds: Record<string, [string, number]>;
+  verdict: Record<string, boolean>;
+  passed: boolean;
+  counts: { golden: number; answerable: number; unanswerable: number; pii_traps: number };
+  latency_ms: { p50: number; p95: number };
+  rows?: { id: string; type: string; question: string; decision: string; fact_found: boolean | null; citation_ok: boolean | null }[];
+}

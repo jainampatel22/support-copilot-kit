@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
-import Nav from "@/components/Nav";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Support Copilot",
-  description: "Grounded support copilot with citations, an answerability guard and PII redaction.",
+  title: "support-copilot-kit",
+  description:
+    "A support copilot for a fictional invoicing SaaS. Cited answers, an answerability guard, PII redaction and human-approved drafts.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen">
-        <Nav />
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
-        <footer className="mx-auto max-w-7xl px-4 pb-8 text-xs text-zinc-500 sm:px-6">
-          Reference build for a fictional customer. Ledgerly and all fixture data are made up.
-        </footer>
-      </body>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }
