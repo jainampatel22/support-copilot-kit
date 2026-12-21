@@ -63,6 +63,18 @@ export default function TracePanel({ result }: { result: AskResult }) {
           />
         )}
         {t.composition.method && <Row k="Composer" v={t.composition.method} />}
+        {t.composition.writer && t.composition.writer.mode !== "none" && (
+          <Row
+            k="Written by"
+            v={
+              t.composition.writer.mode === "live"
+                ? `live: ${t.composition.writer.model}`
+                : t.composition.writer.mode === "fallback"
+                  ? `demo fallback: ${t.composition.writer.reason}`
+                  : "demo"
+            }
+          />
+        )}
       </section>
 
       {(t.conflicts?.length ?? 0) > 0 && (

@@ -78,9 +78,10 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <span className="pill pill-ok">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            {health ? (health.engine === "demo" ? "Demo mode · offline" : "OpenAI mode") : "Demo mode"}
+            {health ? (health.llm?.mode === "live" ? health.llm_mode : "Demo mode · offline") : "Demo mode"}
           </span>
         )}
+        {health?.public_demo && <span className="pill pill-info block w-fit">Public demo · resets on restart</span>}
         {health && health.bugs.length > 0 && <span className="pill pill-bad block w-fit">Seeded bug: {health.bugs.join(", ")}</span>}
         <Link href="/" className="flex items-center gap-1.5 text-[13px] text-body hover:text-ink">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to site

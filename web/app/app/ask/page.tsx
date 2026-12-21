@@ -8,6 +8,7 @@ import AnswerText from "@/components/AnswerText";
 import { FeedbackBar, FreshnessNotes, IndexStatusBanner, InternalEvidence } from "@/components/AskExtras";
 import PassagePanel from "@/components/PassagePanel";
 import TracePanel from "@/components/TracePanel";
+import WriterBadge from "@/components/WriterBadge";
 import PageHeader from "@/components/app/PageHeader";
 import { useApp } from "@/components/app/AppContext";
 import { api } from "@/lib/api";
@@ -261,7 +262,10 @@ function AskWorkspace() {
                   <Sparkles className="h-4 w-4 text-amber" strokeWidth={1.75} />
                   {result.mode === "draft" ? "Grounded answer used in the draft (public sources only)" : "Answer"}
                 </h2>
-                <ConfidenceBadge value={result.confidence} label={result.confidence_label} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <WriterBadge writer={result.writer} />
+                  <ConfidenceBadge value={result.confidence} label={result.confidence_label} />
+                </div>
               </div>
               <div className="text-[15px]" data-testid="answer">
                 <AnswerText

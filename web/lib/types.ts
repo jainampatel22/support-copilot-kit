@@ -63,6 +63,7 @@ export interface AskResult {
   trace_id: string;
   mode: "answer" | "draft";
   engine: string;
+  writer?: Writer;
   bugs: string[];
   decision: "answered" | "escalate" | "declined";
   answer: string;
@@ -84,6 +85,7 @@ export interface AskResult {
       method: string | null;
       faithfulness: { claims: number; supported: number; score: number } | null;
       notes: string[];
+      writer?: Writer;
     };
     steps: Step[];
     latency_ms: Record<string, number>;
@@ -112,9 +114,20 @@ export interface SourceDoc {
   redactions: Record<string, number>;
 }
 
+export interface Writer {
+  mode: "demo" | "live" | "fallback" | "none";
+  provider?: string;
+  model?: string;
+  reason?: string;
+}
+
 export interface Health {
   status: string;
   engine: string;
+  llm: { mode: "demo" | "live"; provider: string | null; model: string | null; label: string };
+  llm_mode: string;
+  public_demo: boolean;
+  local_model: string;
   bugs: string[];
   documents: number;
   chunks: number;
