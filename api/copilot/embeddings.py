@@ -72,7 +72,7 @@ class OpenAIEmbedder:
                 data=body,
                 headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
             )
-            with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+            with urllib.request.urlopen(req, timeout=config.openai_timeout()) as resp:  # noqa: S310
                 data = json.loads(resp.read())
             out.extend(d["embedding"] for d in sorted(data["data"], key=lambda d: d["index"]))
         return out

@@ -1,17 +1,41 @@
 """Hybrid retrieval: BM25 over stemmed tokens plus cosine similarity over
-embeddings, fused with reciprocal rank fusion (RRF)."""
+embeddings, fused with reciprocal rank fusion (RRF).
+
+If the embedding provider fails, search carries on with BM25 alone and says so
+(vector_status). After a failure it does not call the provider again for
+RETRY_AFTER_S, so a dead endpoint costs one timeout, not one per question.
+Chunk vectors made by a different model than the current one are ignored
+until a re-index replaces them: mixing two models' vectors gives noise."""
 from __future__ import annotations
 
+import logging
 import math
 import sqlite3
+import threading
+import time
 from collections import Counter
 from dataclasses import dataclass
 
 from .embeddings import cosine, get_embedder, unpack, word_model
 from .glossary import expand
+from .metrics import bump
+from .obs import log
 from .text import tokens
 
 RRF_K = 60
+RETRY_AFTER_S = 60
+
+_vector_lock = threading.Lock()
+_vector_down: dict = {}  # {"since": ts, "last_try": ts, "error": str, "provider": name} while failing
+
+
+def vector_status() -> str | None:
+    """None when vector search works, else why search is keyword only."""
+    with _vector_lock:
+        if not _vector_down:
+            return None
+        return (f"embedding provider {_vector_down['provider']} failing since "
+                f"{time.strftime('%H:%M:%S', time.localtime(_vector_down['since']))}: {_vector_down['error']}")
 
 
 @dataclass
@@ -68,18 +92,25 @@ class HybridIndex:
     def __init__(self, conn: sqlite3.Connection, k1: float = 1.4, b: float = 0.75):
         self.k1, self.b = k1, b
         rows = conn.execute(
-            """SELECT c.chunk_id, c.doc_id, c.section, c.text, c.embedding, d.title, d.url, d.source_type, d.updated,
-                      d.visibility FROM chunks c JOIN documents d USING(doc_id) ORDER BY c.doc_id, c.ord"""
+            """SELECT c.chunk_id, c.doc_id, c.section, c.text, c.embedding, c.embed_model, d.title, d.url,
+                      d.source_type, d.updated, d.visibility FROM chunks c JOIN documents d USING(doc_id)
+               ORDER BY c.doc_id, c.ord"""
         ).fetchall()
+        self.embedder = get_embedder()
+        # Local model for word-level signals (guard weighting, sentence scoring). None if not installed.
+        self.word_model = word_model()
         self.chunks: list[IndexedChunk] = []
+        self.stale_vectors = 0
         for r in rows:
             # Title and section are indexed with the body so "SSO" finds the SSO article.
             toks = tokens(f"{r['title']} {r['section']} {r['text']}")
+            usable = r["embedding"] and r["embed_model"] == self.embedder.name
+            self.stale_vectors += 0 if usable else 1
             self.chunks.append(
                 IndexedChunk(
                     r["chunk_id"], r["doc_id"], r["title"], r["section"], r["text"], r["url"],
                     r["source_type"], r["updated"] or "", r["visibility"], toks, Counter(toks),
-                    unpack(r["embedding"]) if r["embedding"] else [],
+                    unpack(r["embedding"]) if usable else [],
                 )
             )
         self.by_id = {c.chunk_id: c for c in self.chunks}
@@ -88,9 +119,6 @@ class HybridIndex:
         self.df: Counter = Counter()
         for c in self.chunks:
             self.df.update(set(c.toks))
-        self.embedder = get_embedder()
-        # Local model for word-level signals (guard weighting, sentence scoring). None if not installed.
-        self.word_model = word_model()
 
     def idf(self, term: str) -> float:
         df = self.df.get(term, 0)
@@ -116,11 +144,12 @@ class HybridIndex:
         if not pool:
             return []
         bm = {c.chunk_id: self.bm25(q_toks, c) for c in pool}
-        q_vec = self.embedder.embed([query])[0]
-        vs = {c.chunk_id: cosine(q_vec, c.vec) if c.vec else 0.0 for c in pool}
+        q_vec = self._query_vector(query) if any(c.vec for c in pool) else None
+        vs = {c.chunk_id: cosine(q_vec, c.vec) if q_vec and c.vec else 0.0 for c in pool}
 
         bm_order = [cid for cid in sorted(bm, key=lambda x: -bm[x]) if bm[cid] > 0]
-        vec_order = sorted(vs, key=lambda x: -vs[x])[:50]
+        with_vec = [cid for cid in vs if q_vec and self.by_id[cid].vec]
+        vec_order = sorted(with_vec, key=lambda x: -vs[x])[:50]
         bm_rank = {cid: i + 1 for i, cid in enumerate(bm_order)}
         vec_rank = {cid: i + 1 for i, cid in enumerate(vec_order)}
 
@@ -137,3 +166,26 @@ class HybridIndex:
             Hit(self.by_id[cid], bm[cid], bm_rank.get(cid), vs[cid], vec_rank.get(cid), fused[cid])
             for cid in top
         ]
+
+    def _query_vector(self, query: str) -> list[float] | None:
+        """The query embedding, or None while the provider is failing (keyword-only search)."""
+        now = time.time()
+        with _vector_lock:
+            if _vector_down and now - _vector_down["last_try"] < RETRY_AFTER_S:
+                return None
+        try:
+            vec = self.embedder.embed([query])[0]
+        except Exception as exc:  # network, auth, timeout
+            bump("embedding_errors", self.embedder.name)
+            with _vector_lock:
+                first = not _vector_down
+                _vector_down.update({"since": _vector_down.get("since", now), "last_try": now,
+                                     "error": f"{type(exc).__name__}: {exc}"[:200], "provider": self.embedder.name})
+            log("embedding_failed", logging.ERROR if first else logging.WARNING, provider=self.embedder.name,
+                error=str(exc)[:200], during="search", fallback="keyword only")
+            return None
+        with _vector_lock:
+            if _vector_down:
+                log("embedding_recovered", provider=self.embedder.name)
+            _vector_down.clear()
+        return vec

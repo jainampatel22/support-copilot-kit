@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-KNOWN_BUGS = {"no-guard", "skip-redaction", "wrong-citation", "draft-cites-internal"}
+KNOWN_BUGS = {"no-guard", "skip-redaction", "wrong-citation", "draft-cites-internal", "no-injection-filter"}
 
 
 def active_bugs() -> set[str]:
@@ -51,6 +51,12 @@ def openai_base_url() -> str:
     """Point at any OpenAI-compatible endpoint, for example one hosted in the
     customer's own region."""
     return os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+
+
+def openai_timeout() -> float:
+    """Seconds before an embedding or chat call is abandoned. A provider that never answers
+    must not hold every question for a minute (December drill)."""
+    return float(os.getenv("OPENAI_TIMEOUT_S", "8"))
 
 
 def openai_chat_model() -> str:
