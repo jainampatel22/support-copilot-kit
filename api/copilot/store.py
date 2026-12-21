@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS documents (
   content_hash TEXT NOT NULL,
   redactions TEXT NOT NULL DEFAULT '{}',
   indexed_at REAL NOT NULL,
-  meta TEXT NOT NULL DEFAULT '{}'
+  meta TEXT NOT NULL DEFAULT '{}',
+  visibility TEXT NOT NULL DEFAULT 'public'
 );
 CREATE TABLE IF NOT EXISTS chunks (
   chunk_id TEXT PRIMARY KEY,
@@ -50,6 +51,28 @@ CREATE TABLE IF NOT EXISTS drafts (
   reviewed_at REAL,
   final_text TEXT
 );
+CREATE TABLE IF NOT EXISTS source_runs (
+  source TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  visibility TEXT NOT NULL,
+  status TEXT NOT NULL,          -- ok | incomplete | error
+  docs_loaded INTEGER NOT NULL,
+  docs_kept INTEGER NOT NULL,    -- documents left in the index from this source
+  errors TEXT NOT NULL DEFAULT '[]',
+  ran_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS feedback (
+  feedback_id TEXT PRIMARY KEY,
+  trace_id TEXT NOT NULL,
+  created_at REAL NOT NULL,
+  agent TEXT NOT NULL,
+  verdict TEXT NOT NULL,         -- helpful | wrong
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  cited TEXT NOT NULL DEFAULT '[]',
+  correct_source TEXT,
+  note TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts REAL NOT NULL,
@@ -69,6 +92,13 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    # Databases from v1 have no visibility column. Old rows default to public
+    # and are re-indexed with the configured visibility on the next run.
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(documents)")}
+    if "visibility" not in cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'")
+        conn.execute("UPDATE documents SET content_hash = ''")  # force a re-index
+        conn.commit()
     return conn
 
 
@@ -122,3 +152,17 @@ def list_drafts(conn: sqlite3.Connection, status: str | None = None, limit: int 
     sql += " ORDER BY d.created_at DESC LIMIT ?"
     rows = conn.execute(sql, args + (limit,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def list_feedback(conn: sqlite3.Connection, verdict: str | None = None, limit: int = 200) -> list[dict]:
+    sql, args = "SELECT * FROM feedback", ()
+    if verdict:
+        sql, args = sql + " WHERE verdict = ?", (verdict,)
+    rows = conn.execute(sql + " ORDER BY created_at DESC LIMIT ?", args + (limit,)).fetchall()
+    return [{**dict(r), "cited": json.loads(r["cited"])} for r in rows]
+
+
+def feedback_summary(conn: sqlite3.Connection) -> dict:
+    counts = dict(conn.execute("SELECT verdict, COUNT(*) FROM feedback GROUP BY verdict").fetchall())
+    return {"helpful": counts.get("helpful", 0), "wrong": counts.get("wrong", 0),
+            "recent": list_feedback(conn, limit=8)}
