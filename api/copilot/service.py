@@ -2,6 +2,7 @@
 log a trace. Every step is a typed tool call and is recorded with timing."""
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import time
@@ -96,12 +97,18 @@ class Copilot:
         tracer = Tracer()
         red = redact(question)
         query = red.text
+        # "[EMAIL]" or "[PHONE]" in a pasted message is not something to search for.
+        search_query = re.sub(r"\[[A-Z_]+\]", " ", query)
+        # A pasted customer message is mostly story. The guard judges the actual
+        # question sentences; search still uses the whole message for context.
+        asked = [s for s in re.split(r"(?<=[.!?])\s+", search_query) if s.strip().endswith("?")]
+        guard_query = " ".join(asked) if mode == "draft" and asked else search_query
         index = self.index
 
         # A draft goes to a customer, so it may only quote public sources.
         # The agent still sees what the internal sources say, clearly labelled.
         customer_facing = mode == "draft"
-        args = SearchKnowledgeIn(query=query, k=k, source_types=source_types)  # validates input
+        args = SearchKnowledgeIn(query=search_query, k=k, source_types=source_types)  # validates input
         hits: list[Hit] = tracer.call(
             "search_knowledge", args.model_dump(),
             lambda: index.search(args.query, args.k, args.source_types),
@@ -118,23 +125,23 @@ class Copilot:
 
         decision = tracer.call(
             "check_answerability", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in evidence[:guard.EVIDENCE_K]]},
-            lambda: guard.check(index, query, evidence),
+            lambda: guard.check(index, guard_query, evidence),
             lambda d: CheckAnswerabilityOut(answerable=d.answerable, coverage=d.coverage, top_bm25=d.top_bm25,
                                             confidence=d.confidence, reasons=d.reasons).model_dump(),
         )
 
         if customer_facing and not decision.answerable and not decision.pii_request and internal_seen:
-            if guard.check(index, query, hits).answerable:
+            if guard.check(index, guard_query, hits).answerable:
                 decision.reasons.append(INTERNAL_ONLY_REASON)
 
         # Older or less official passages that disagree with a newer source are set aside.
-        comp_hits, conflicts = freshness.resolve(query, evidence)
+        comp_hits, conflicts = freshness.resolve(search_query, evidence)
         comp: Composition | None = None
         if decision.answerable:
             comp = tracer.call(
                 "compose_answer", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in comp_hits],
                                    "set_aside": [c.loser.chunk.chunk_id for c in conflicts]},
-                lambda: self._compose(index, query, comp_hits),
+                lambda: self._compose(index, search_query, comp_hits),
                 lambda c: ComposeAnswerOut(text=c.text, cited_chunk_ids=[h.chunk.chunk_id for h in c.citations],
                                            method=c.method).model_dump(),
             )
