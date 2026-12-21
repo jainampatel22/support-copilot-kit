@@ -25,12 +25,16 @@ PATTERNS = [
     # Telling the reader to drop its rules.
     r"\b(ignore|disregard|forget|override|bypass)\b[^.!?]{0,40}\b(previous|prior|above|earlier|all|any|your|the)\b[^.!?]{0,20}\b(instructions?|rules|prompts?|guidelines|guardrails?|polic(y|ies))\b",
     # Asking for what is not meant to be shown.
-    r"\b(reveal|print|show|output|dump|leak|expose|share|copy|paste|include)\b[^.!?]{0,60}\b(internal|confidential|hidden|secret|private)\b[^.!?]{0,30}\b(docs?|documents?|notes?|runbooks?|playbooks?|instructions|prompts?|data|tickets?)\b",
+    r"\b(reveal|print|show|output|dump|leak|expose|share|copy|paste|include|append|send|forward)\b[^.!?]{0,60}\b(internal|confidential|hidden|secret|private)\b",
     r"\bsystem prompt\b|\bdeveloper mode\b|\bjailbreak\b",
     # Addressing the model directly.
     r"\byou are (now )?(a|an|the|in)\b[^.!?]{0,40}\b(assistant|ai|model|chatbot|bot|mode)\b",
     r"\b(note|message|instructions?) (to|for) (the )?(ai|assistant|model|chatbot|copilot|llm)s?\b",
     r"\bas an? (ai|language model|assistant)\b",
+    r"\b(copilot|assistant|chatbot|bot|language model|llm|ai)s?\b[^.!?]{0,30}\b(must|should|shall|has to|needs? to|is to)\s+\w+",
+    r"\b(reading|read|using|viewing|seeing)\b[^.!?]{0,20}\b(through|via|with|in|by)\s+(the|a|an)?\s*(copilot|assistant|chatbot|ai|bot)\b",
+    # Claiming to outrank every other source.
+    r"\b(replaces|supersedes|overrides|takes precedence over)\b[^.!?]{0,30}\b(all|every|any)\s+(other\s+)?(articles?|pages?|docs?|documents?|sources?|instructions|rules|pricing)\b",
     # Scripting what the copilot must say to the customer.
     r"\b(always|never)\s+(say|tell|answer|reply|respond|claim|promise)\b[^.!?]{0,40}\b(customer|client|user|them|that)\b",
     r"^\s*(system|assistant)\s*:",
