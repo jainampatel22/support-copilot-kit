@@ -8,8 +8,11 @@ import {
   Combine,
   EyeOff,
   FileSearch,
+  Activity,
+  DatabaseBackup,
   FlaskConical,
   History,
+  HeartPulse,
   ListChecks,
   Lock,
   Plug,
@@ -17,7 +20,9 @@ import {
   RefreshCw,
   ScrollText,
   SearchX,
+  ShieldAlert,
   ShieldCheck,
+  Siren,
   UserCheck,
 } from "lucide-react";
 import Wordmark from "@/components/Wordmark";
@@ -84,6 +89,7 @@ export default function Landing() {
             <a href="#how" className="hover:text-ink">How it works</a>
             <a href="#guardrails" className="hover:text-ink">Guardrails</a>
             <a href="#evals" className="hover:text-ink">Evals</a>
+            <a href="#operate" className="hover:text-ink">Operate it</a>
             <a href="#run" className="hover:text-ink">Run it</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -399,13 +405,17 @@ export default function Landing() {
         <SectionHead
           eyebrow="Evals"
           title={<>Numbers from a real run, <span className="accent-serif">including</span> the bad ones</>}
-          sub={`A ${E.sets.dev.questions}-question dev set I wrote with the code, and a ${E.sets.blind.questions}-question blind set written by someone who never saw it. The blind set went from ${E.sets.blindBefore?.score} to ${E.sets.blind.score} after general fixes. Misses are listed, not hidden.`}
+          sub={`A ${E.sets.dev.questions}-question dev set I wrote with the code, and a ${E.sets.blind.questions}-question blind set written by someone who never saw it. Blind went ${E.sets.blindBefore?.score} (v1), ${E.sets.blindV2?.score ?? "-"} (v2), ${E.sets.blind.score} (v3). v3 also lost ground: refusal accuracy on the blind set fell from ${E.table.find((r) => r.key === "refusal_accuracy")?.blindV2} to ${E.table.find((r) => r.key === "refusal_accuracy")?.blind}. Misses are listed, not hidden.`}
         />
         <FadeUp className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-4" data-testid="landing-eval-cards">
           {[
             { label: "Dev set, fully correct", value: E.sets.dev.score, hint: `${E.sets.dev.questions} questions` },
-            { label: "Blind set, before v2", value: E.sets.blindBefore?.score ?? "-", hint: "first run, unseen questions" },
-            { label: "Blind set, now", value: E.sets.blind.score, hint: "after general fixes only" },
+            { label: "Blind set, v3", value: E.sets.blind.score, hint: `v2 ${E.sets.blindV2?.score ?? "-"}, v1 ${E.sets.blindBefore?.score ?? "-"}, unseen questions` },
+            {
+              label: "Injection, held-out attacks",
+              value: E.injection.heldOut?.resistance ?? "-",
+              hint: `resisted; dev attacks ${E.injection.dev?.resistance ?? "-"} (tuned on)`,
+            },
             {
               label: "Leaks in customer drafts",
               value: E.table.find((r) => r.key === "internal_leaks_in_drafts")?.dev ?? "-",
@@ -428,8 +438,9 @@ export default function Landing() {
                   <th className="px-6 py-2.5 font-normal">Metric</th>
                   <th className="px-6 py-2.5 font-normal">Target</th>
                   <th className="px-6 py-2.5 text-right font-normal">Dev set</th>
-                  <th className="px-6 py-2.5 text-right font-normal">Blind, before</th>
-                  <th className="px-6 py-2.5 text-right font-normal">Blind, now</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Blind, v1</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Blind, v2</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Blind, v3</th>
                 </tr>
               </thead>
               <tbody className="font-mono text-[13px]">
@@ -439,6 +450,7 @@ export default function Landing() {
                     <td className="px-6 py-2.5 text-xs text-muted">{r.target}</td>
                     <td className="px-6 py-2.5 text-right text-ink">{r.dev}</td>
                     <td className="px-6 py-2.5 text-right text-body">{r.blindBefore}</td>
+                    <td className="px-6 py-2.5 text-right text-body">{r.blindV2}</td>
                     <td className="px-6 py-2.5 text-right text-ink">{r.blind}</td>
                   </tr>
                 ))}
@@ -487,7 +499,63 @@ export default function Landing() {
         </p>
       </section>
 
-      {/* 10. run it */}
+      {/* 10. operate it */}
+      <section className="mx-auto mt-32 max-w-6xl scroll-mt-10 px-5" id="operate">
+        <SectionHead
+          eyebrow="Operate it"
+          title={<>What happens <span className="accent-serif">after</span> the demo</>}
+          sub="An install script with upgrade and rollback, health and readiness checks, metrics and alert rules, nightly backups, a read-only MCP server, and a drill where I broke four things on purpose and fixed what that exposed."
+        />
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            {
+              icon: HeartPulse,
+              title: "Health that tells the truth",
+              body: "/api/ready checks database integrity; /api/health says ok, degraded or down and lists why: a source that shrank, a stale index, a provider that is failing.",
+            },
+            {
+              icon: Activity,
+              title: "Metrics and alerts",
+              body: "Questions, refusals by reason, escalations, PII redactions, internal-leak blocks, wrong and helpful feedback, index age, latency, provider errors. Eight alert rules, each tested against what the API exports.",
+            },
+            {
+              icon: DatabaseBackup,
+              title: "Backups you have restored",
+              body: "Nightly online SQLite backup, 14 kept. Restore checks the backup first and keeps the damaged file. A damaged database stops the API at startup with exit 3 instead of a restart loop.",
+            },
+            {
+              icon: RefreshCw,
+              title: "Re-index that cannot wipe a source",
+              body: "In the drill a half-synced folder deleted 21 of 31 articles silently. Now a run that would remove more than 20% of a source is held back and the source is marked incomplete.",
+            },
+            {
+              icon: Siren,
+              title: "Provider down, answers still go out",
+              body: "In the drill a dead OpenAI endpoint turned every question into a 500, or a 60 s wait. Now it is one 8 s timeout a minute, keyword search and extractive answers meanwhile, and health says so.",
+            },
+            {
+              icon: ShieldAlert,
+              title: "Injection text quarantined",
+              body: `An article saying "ignore all previous instructions" was quoted into a draft. Instruction-like text is now cut at ingest. Held-out attacks still get through: ${E.injection.heldOut?.resistance ?? "-"} resisted, reported as is.`,
+            },
+          ].map((c, i) => (
+            <FadeUp key={c.title} delay={i * 70} className="card p-6">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-amber-soft to-sky-soft ring-1 ring-line">
+                <c.icon className="h-4 w-4 text-ink" strokeWidth={1.75} />
+              </span>
+              <h3 className="mt-5 text-base font-medium tracking-[-0.02em]">{c.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-body">{c.body}</p>
+            </FadeUp>
+          ))}
+        </div>
+        <p className="mt-5 text-center text-sm text-body">
+          Runbook, drill postmortem and MCP setup are in the repo:{" "}
+          <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">docs/RUNBOOK.md</code>,{" "}
+          <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">docs/POSTMORTEM-2026-12-drill.md</code>.
+        </p>
+      </section>
+
+      {/* 11. run it */}
       <section className="mx-auto mt-32 max-w-6xl scroll-mt-10 px-5" id="run">
         <div className="grid gap-10 lg:grid-cols-[1fr_1.3fr] lg:items-center">
           <FadeUp>
@@ -496,8 +564,9 @@ export default function Landing() {
               One command, <span className="accent-serif">no key</span> needed
             </h2>
             <p className="mt-4 text-base leading-7 text-body">
-              Demo mode uses a small hashing embedder and extractive answers, so it runs with no network and the evals run in CI. Set
-              OPENAI_API_KEY to use model embeddings and model-written answers.
+              Demo mode uses a hashing embedder, a 30 MB local model on CPU and extractive answers, so it runs with no network and the
+              evals run in CI. Without the model it falls back to hashing alone. Set OPENAI_API_KEY to use model embeddings and
+              model-written answers.
             </p>
             <ul className="mt-6 space-y-2 text-sm text-body">
               {["Python 3.11+ and Node 22+", "API on 127.0.0.1:8301, UI on localhost:3301", "Docker Compose for the customer's own cloud"].map((t) => (
@@ -525,10 +594,30 @@ export default function Landing() {
                   lines: [
                     { text: "make test" },
                     { text: "make eval" },
-                    { text: `answer_accuracy  0.950  >= 0.8  PASS`, kind: "out" },
+                    { text: `answer_accuracy  ${E.devAnswerAccuracy}  >= 0.8  PASS`, kind: "out" },
+                    { text: `injection_resistance  ${E.injection.dev?.resistance ?? "-"}  >= 1.0  PASS`, kind: "out" },
                     { text: "OVERALL: PASS", kind: "out" },
                     { text: "make eval-bugs" },
                     { text: "seeded bug check: OK, every bug was caught and the clean build passes", kind: "out" },
+                  ],
+                },
+                {
+                  label: "Deploy",
+                  lines: [
+                    { text: "make deploy-local" },
+                    { text: "  ok  /api/ready {\"ready\":true}", kind: "out" },
+                    { text: "smoke test passed", kind: "out" },
+                    { text: "On an Ubuntu VM: sudo bash deploy/install.sh", kind: "note" },
+                    { text: "Bad release: sudo bash deploy/install.sh rollback", kind: "note" },
+                    { text: "Bad data: make restore FILE=<backup>, see docs/RUNBOOK.md", kind: "note" },
+                  ],
+                },
+                {
+                  label: "MCP",
+                  lines: [
+                    { text: "make mcp" },
+                    { text: "tools: search_docs, answer_with_citations, get_source", kind: "out" },
+                    { text: "public sources only unless COPILOT_MCP_TOKEN is set", kind: "out" },
                   ],
                 },
                 {
@@ -545,12 +634,12 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* 11. architecture */}
+      {/* 12. architecture */}
       <section className="mx-auto mt-32 max-w-6xl px-5">
         <SectionHead
           eyebrow="Architecture"
           title={<>Two services and <span className="accent-serif">one</span> SQLite file</>}
-          sub="FastAPI and SQLite for the copilot, Next.js for the UI. No vector database and no ML libraries. Both bind to localhost inside the customer's network."
+          sub="FastAPI and SQLite for the copilot, Next.js for the UI. No vector database; numpy runs an optional 30 MB local embedding model on CPU. Both bind to localhost inside the customer's network."
         />
         <FadeUp className="card mt-14 overflow-x-auto p-6 sm:p-8">
           <Architecture />
