@@ -63,3 +63,26 @@ groups:
         annotations:
           summary: "p95 answer time above 2 s"
           description: In OpenAI mode check the provider; in demo mode check CPU and index size.
+
+      - alert: CopilotProviderFailing
+        expr: >-
+          sum by (provider) (increase(copilot_embedding_errors_total[15m]))
+          + sum by (provider) (increase(copilot_chat_errors_total[15m])) > 0
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "OpenAI provider {{ $labels.provider }} failing"
+          description: >-
+            Answers still go out (keyword search, extractive wording) but are weaker. Check
+            OPENAI_BASE_URL and the key; /api/health lists the error. RUNBOOK, "Provider down".
+
+      - alert: CopilotInjectionQuarantined
+        expr: increase(copilot_injection_quarantined_sentences[1d]) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Instruction-like text found in {{ $value }} indexed sentences"
+          description: >-
+            A source article contains text aimed at the copilot. It was cut out at ingest; find who
+            wrote it (the injection_quarantined log line names the document). RUNBOOK, "Injection".
