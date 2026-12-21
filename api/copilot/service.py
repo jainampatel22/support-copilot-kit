@@ -2,14 +2,13 @@
 log a trace. Every step is a typed tool call and is recorded with timing."""
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
-
-import json
 
 from . import config, customer, freshness, guard, store
 from .compose import Composition, check_faithfulness, compose_extractive, compose_openai
@@ -95,7 +94,9 @@ class Copilot:
 
     # ---------------------------------------------------------------- ask
     def ask(self, question: str, mode: str = "answer", source_types: list[str] | None = None,
-            agent_name: str = "Support agent", k: int = 5) -> dict:
+            agent_name: str = "Support agent", k: int = 5, public_only: bool = False) -> dict:
+        """public_only: search and answer from public sources only, for callers outside the support
+        team (the MCP server without the internal token). Drafts are always public only."""
         t_start = time.perf_counter()
         tracer = Tracer()
         red = redact(question)
@@ -114,7 +115,7 @@ class Copilot:
         args = SearchKnowledgeIn(query=search_query, k=k, source_types=source_types)  # validates input
         hits: list[Hit] = tracer.call(
             "search_knowledge", args.model_dump(),
-            lambda: index.search(args.query, args.k, args.source_types),
+            lambda: index.search(args.query, args.k, args.source_types, public_only=public_only),
             _summarise_hits,
         )
         evidence = hits
@@ -344,6 +345,30 @@ class Copilot:
             row["quarantined"] = json.loads(r["meta"] or "{}").get("quarantined", [])
             out.append(row)
         return out
+
+    def search(self, query: str, k: int = 5, source_types: list[str] | None = None,
+               public_only: bool = True) -> list[dict]:
+        """Ranked passages, without answering. Text is redacted (again) on the way out."""
+        args = SearchKnowledgeIn(query=re.sub(r"\[[A-Z_]+\]", " ", redact(query).text), k=k,
+                                 source_types=source_types)
+        hits = self.index.search(args.query, args.k, args.source_types, public_only=public_only)
+        return [h.as_dict() | {"text": redact(h.chunk.text).text} for h in hits]
+
+    def document(self, doc_id: str, public_only: bool = True) -> dict | None:
+        """One indexed document, as the index holds it: redacted, injection text cut out.
+        None when it does not exist or is internal and the caller may only see public sources."""
+        chunks = [c for c in self.index.chunks if c.doc_id == doc_id]
+        if not chunks or (public_only and chunks[0].visibility != "public"):
+            return None
+        row = self.conn.execute("SELECT meta FROM documents WHERE doc_id = ?", (doc_id,)).fetchone()
+        meta = json.loads(row[0]) if row and row[0] else {}
+        first = chunks[0]
+        ordered = sorted(chunks, key=lambda c: int(c.chunk_id.rsplit("#", 1)[1]))  # "<doc_id>#<ord>"
+        body = "\n\n".join((f"## {c.section}\n" if c.section else "") + redact(c.text).text for c in ordered)
+        return {"doc_id": doc_id, "title": first.title, "url": first.url, "updated": first.updated,
+                "source_type": first.source_type, "visibility": first.visibility, "text": body,
+                "chunks": [c.chunk_id for c in ordered],
+                "quarantined_sentences": len(meta.get("quarantined", []))}
 
     def chunk(self, chunk_id: str) -> dict | None:
         c = self.index.by_id.get(chunk_id)
