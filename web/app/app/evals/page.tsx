@@ -302,7 +302,13 @@ export default function EvalsPage() {
                 <span className="font-mono text-xs text-muted">{r.id.replace("blind-", "")}</span>
                 <span className="text-ink">{r.question}</span>
                 <span className="pill pill-warn">
-                  {r.decision !== "answered" ? r.decision : r.fact_found ? "cited an unexpected source" : "answered without the key fact"}
+                  {r.decision !== "answered"
+                    ? r.decision
+                    : r.type === "unanswerable"
+                      ? "answered an out-of-scope question"
+                      : r.fact_found
+                        ? "cited an unexpected source"
+                        : "answered without the key fact"}
                 </span>
               </li>
             ))}
