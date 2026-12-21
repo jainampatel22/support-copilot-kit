@@ -49,3 +49,9 @@ No, and the eval says so. A planted instruction is cut out at ingest if it match
 
 **16. How would someone else's assistant use it?**
 Through the MCP server: `search_docs`, `answer_with_citations`, `get_source`, over stdio, read-only. The API enforces visibility, not the MCP process, so a misconfigured client cannot see internal runbooks without the internal token, and a wrong token gets a 401 instead of a silent downgrade. There is no tool to draft, approve or send.
+
+**17. Is the live model held to the same rules as the offline composer?**
+Yes. The guard decides before any call, so an escalated question costs nothing. The model gets only the passages search picked (public ones for a customer draft), and its text goes through the same faithfulness check, the injection filter, a public-only citation check for drafts and output redaction. If any of them fails, or the cost guard says no, the extractive answer goes out with a "demo fallback" badge and the reason. I tested that with a stubbed HTTP model; I did not call a real one for this build.
+
+**18. How does the public demo stay consistent on serverless?**
+It does not have a shared database on purpose: each Vercel instance has SQLite in `/tmp`, rebuilt from the fixtures on a cold start. The browser sends a short journal of its own actions, and an instance that has not seen them replays them through the same code and checks, with ids derived from the browser's operation id, so a draft made on one instance can be approved on another. Other visitors' actions do not follow you. At a customer this goes away: one API process with its SQLite file on a disk, or Postgres if it has to scale out.
