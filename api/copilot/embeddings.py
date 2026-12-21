@@ -1,6 +1,7 @@
 """Embedders, in order of preference:
 
-- OpenAI (or any compatible endpoint) when OPENAI_API_KEY is set.
+- OpenAI (or any compatible endpoint) when OPENAI_API_KEY is set. Not OpenRouter:
+  with only OPENROUTER_API_KEY the model writes answers and embeddings stay local.
 - A small static embedding model on CPU, offline, when its files are in
   models/ (`make embed-model` downloads them once). It knows that "charges"
   and "fees" are close, which the hashing embedder cannot.
@@ -168,7 +169,7 @@ def word_model() -> StaticEmbedder | None:
 
 
 def get_embedder():
-    if config.mode() == "openai":
+    if config.embed_mode() == "openai":
         return OpenAIEmbedder(config.openai_embed_model(), config.openai_key() or "")
     if os.getenv("COPILOT_EMBEDDER", "").strip().lower() == "static" and word_model():
         return word_model()

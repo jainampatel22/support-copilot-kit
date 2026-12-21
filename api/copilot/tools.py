@@ -52,7 +52,7 @@ class ComposeAnswerIn(BaseModel):
 class ComposeAnswerOut(BaseModel):
     text: str
     cited_chunk_ids: list[str]
-    method: Literal["extractive", "openai", "extractive-fallback"]
+    method: Literal["extractive", "live", "extractive-fallback"]
 
 
 class CreateDraftIn(BaseModel):

@@ -2,17 +2,15 @@
 
 Demo mode composes extractively: it picks the sentences from the top chunks
 that best match the question and cites each one. Nothing is paraphrased, so
-every claim can be traced to a passage. OpenAI mode asks the model to write
-from numbered passages and then runs the same faithfulness check; if any claim
-is not supported, the extractive answer is used instead."""
+every claim can be traced to a passage. Live mode (OpenRouter or OpenAI) asks
+the model to write from numbered passages and then runs the same faithfulness
+check; if any claim is not supported, the extractive answer is used instead."""
 from __future__ import annotations
 
-import json
 import re
-import urllib.request
 from dataclasses import dataclass, field
 
-from . import config
+from . import config, llm
 from .breaker import CHAT
 from .freshness import HISTORICAL
 from .guard import INTENT_WEIGHT, term_in
@@ -38,6 +36,8 @@ class Composition:
     method: str
     faithfulness: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # Who wrote it: {"mode": "demo"} | {"mode": "live", "model": ...} | {"mode": "fallback", "model": ..., "reason": ...}
+    writer: dict = field(default_factory=lambda: {"mode": "demo"})
 
 
 def answer_sentences(hit: Hit) -> list[str]:
@@ -203,7 +203,7 @@ def check_faithfulness(answer: str, passages: list[str], min_overlap: float = 0.
     }
 
 
-# ------------------------------------------------------------ OpenAI mode
+# ------------------------------------------------------------ live mode (OpenRouter or OpenAI)
 SYSTEM_PROMPT = (
     "You help support agents answer customer questions about a SaaS product. "
     "Use only the numbered passages. After every sentence add the passage number in square brackets, "
@@ -220,38 +220,31 @@ class ProviderPaused(RuntimeError):
     """The chat model failed less than RETRY_AFTER_S ago; not calling it again yet."""
 
 
-def compose_openai(index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
+def compose_live(index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
+    """A model writes the answer from numbered passages (OpenRouter or OpenAI, see llm.py).
+    The caller runs the faithfulness check on the result and falls back when it fails."""
+    provider = llm.live_provider()
+    if provider is None:
+        raise llm.LiveUnavailable("no model key set")
     if CHAT.skip():
         raise ProviderPaused(CHAT.status() or "chat model paused")
     sources = hits[:4]
     numbered = "\n\n".join(f"[{i + 1}] {h.chunk.title} / {h.chunk.section}\n{h.chunk.text}" for i, h in enumerate(sources))
-    body = json.dumps({
-        "model": config.openai_chat_model(),
-        "temperature": 0,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"Passages:\n{numbered}\n\nQuestion: {query}"},
-        ],
-    }).encode()
-    req = urllib.request.Request(
-        f"{config.openai_base_url()}/chat/completions",
-        data=body,
-        headers={"Authorization": f"Bearer {config.openai_key()}", "Content-Type": "application/json"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=config.openai_timeout()) as resp:  # noqa: S310
-            text = json.loads(resp.read())["choices"][0]["message"]["content"].strip()
+        text = llm.chat(provider, SYSTEM_PROMPT, f"Passages:\n{numbered}\n\nQuestion: {query}")
+    except llm.LiveUnavailable:
+        raise  # the cost guard said no: the provider is fine, do not pause it
     except Exception as exc:  # network, auth, timeout, bad JSON: the provider failed, not the question
-        CHAT.failed(config.openai_chat_model(), exc, during="answer")
+        CHAT.failed(provider.model, exc, during="answer")
         raise
     CHAT.ok()
     if any(looks_like_injection(s) for s in re.split(r"(?<=[.!?])\s+", text)) \
             and not config.bug("no-injection-filter"):
         raise ValueError("model answer repeated instruction-like text from a passage")
     if text == "INSUFFICIENT":
-        return Composition("", [], "openai", notes=["model said the passages are insufficient"])
+        return Composition("", [], "live", notes=["model said the passages are insufficient"])
     # Renumber to only the passages actually cited.
     used = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(sources)})
     remap = {old: new + 1 for new, old in enumerate(used)}
     text = re.sub(r"\[(\d+)\]", lambda m: f"[{remap.get(int(m.group(1)), 0)}]", text)
-    return Composition(text, [sources[n - 1] for n in used], "openai")
+    return Composition(text, [sources[n - 1] for n in used], "live")

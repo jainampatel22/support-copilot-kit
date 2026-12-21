@@ -10,8 +10,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import config, customer, freshness, guard, store
-from .compose import Composition, check_faithfulness, compose_extractive, compose_openai
+from . import config, customer, freshness, guard, llm, store
+from .compose import Composition, check_faithfulness, compose_extractive, compose_live
 from .connectors import build_connectors
 from .ingest import IngestStats, ingest, source_status
 from .redact import redact
@@ -94,9 +94,10 @@ class Copilot:
 
     # ---------------------------------------------------------------- ask
     def ask(self, question: str, mode: str = "answer", source_types: list[str] | None = None,
-            agent_name: str = "Support agent", k: int = 5, public_only: bool = False) -> dict:
+            agent_name: str = "Support agent", k: int = 5, public_only: bool = False, live: bool = True) -> dict:
         """public_only: search and answer from public sources only, for callers outside the support
-        team (the MCP server without the internal token). Drafts are always public only."""
+        team (the MCP server without the internal token). Drafts are always public only.
+        live=False: never call a model, even with a key (used when the public demo replays a request)."""
         t_start = time.perf_counter()
         tracer = Tracer()
         red = redact(question)
@@ -145,7 +146,7 @@ class Copilot:
             comp = tracer.call(
                 "compose_answer", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in comp_hits],
                                    "set_aside": [c.loser.chunk.chunk_id for c in conflicts]},
-                lambda: self._compose(index, search_query, comp_hits),
+                lambda: self._compose(index, search_query, comp_hits, live=live, customer_facing=customer_facing),
                 lambda c: ComposeAnswerOut(text=c.text, cited_chunk_ids=[h.chunk.chunk_id for h in c.citations],
                                            method=c.method).model_dump(),
             )
@@ -185,6 +186,9 @@ class Copilot:
             "trace_id": trace_id,
             "mode": mode,
             "engine": config.mode(),
+            # Who wrote the answer: demo (extractive), live: <model>, or a demo fallback with its reason.
+            # "none" when the guard escalated or declined before anything was written (no model call).
+            "writer": comp.writer if comp else {"mode": "none"},
             "bugs": sorted(config.active_bugs()),
             "decision": outcome,
             "answer": answer_text,
@@ -208,6 +212,7 @@ class Copilot:
                     "method": comp.method if comp else None,
                     "faithfulness": comp.faithfulness if comp else None,
                     "notes": comp.notes if comp else [],
+                    "writer": comp.writer if comp else {"mode": "none"},
                 },
                 "steps": [s.__dict__ for s in tracer.steps],
                 "latency_ms": {"total": total_ms, **{s.tool: s.ms for s in tracer.steps}},
@@ -220,24 +225,38 @@ class Copilot:
                          "cited": [c["chunk_id"] for c in citations]})
         return result
 
-    def _compose(self, index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
-        comp: Composition
-        if config.mode() == "openai":
+    def _compose(self, index: HybridIndex, query: str, hits: list[Hit], live: bool = True,
+                 customer_facing: bool = False) -> Composition:
+        """live=False forces the extractive composer (a replayed request on the public demo never
+        spends a model call). Everything the extractive answer must pass, a model answer must pass
+        too: no injected text, every claim supported by the passage it cites, and a customer draft
+        cites public sources only. If any check fails, the extractive answer is used and labelled
+        as a demo fallback with the reason."""
+        provider = llm.live_provider() if live else None
+        if provider is None:
+            comp = compose_extractive(index, query, hits)
+        else:
+            reason = None
             try:
-                comp = compose_openai(index, query, hits)
-            except Exception as exc:  # network or API error, or the model echoed injected text
-                comp = compose_extractive(index, query, hits)
-                comp.method = "extractive-fallback"
-                comp.notes.append(f"OpenAI call failed: {type(exc).__name__}: {str(exc)[:120]}")
+                comp = compose_live(index, query, hits)
+            except llm.LiveUnavailable as exc:
+                reason = str(exc)
+            except Exception as exc:  # network or API error, a paused provider, or the model echoed injected text
+                reason = f"{type(exc).__name__}: {str(exc)[:120]}"
             else:
+                comp.writer = {"mode": "live", "provider": provider.name, "model": provider.model}
                 comp.faithfulness = check_faithfulness(comp.text, [passage(h.chunk) for h in comp.citations])
                 if comp.text and comp.faithfulness["score"] < 1.0:
-                    fallback = compose_extractive(index, query, hits)
-                    fallback.method = "extractive-fallback"
-                    fallback.notes.append("model answer had unsupported claims, used extractive answer")
-                    comp = fallback
-        else:
-            comp = compose_extractive(index, query, hits)
+                    reason = "model answer had unsupported claims"
+                elif customer_facing and any(h.chunk.visibility != "public" for h in comp.citations):
+                    reason = "model answer cited an internal source in a customer draft"
+            if reason:
+                fallback = compose_extractive(index, query, hits)
+                fallback.method = "extractive-fallback"
+                fallback.notes.append(f"{reason}; used the extractive answer")
+                fallback.writer = {"mode": "fallback", "provider": provider.name, "model": provider.model,
+                                   "reason": reason}
+                comp = fallback
         if not comp.faithfulness:
             comp.faithfulness = check_faithfulness(comp.text, [passage(h.chunk) for h in comp.citations])
         return comp

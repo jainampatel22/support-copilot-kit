@@ -38,13 +38,28 @@ def openai_key() -> str | None:
     return key or None
 
 
+def openrouter_key() -> str | None:
+    key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    return key or None
+
+
 def mode() -> str:
-    """"demo" runs fully offline and deterministic. "openai" uses the API for
-    embeddings and answer wording. COPILOT_MODE=demo forces demo even with a key."""
+    """Who writes answers. "demo" runs fully offline and deterministic (extractive answers).
+    "openrouter" or "openai" means a model writes the answer from the passages the guard
+    accepted (see llm.py). OpenRouter wins when both keys are set. COPILOT_MODE=demo forces
+    demo even with a key."""
     forced = os.getenv("COPILOT_MODE", "").strip().lower()
     if forced == "demo":
         return "demo"
+    if openrouter_key():
+        return "openrouter"
     return "openai" if openai_key() else "demo"
+
+
+def embed_mode() -> str:
+    """Who embeds chunks. "openai" only with OPENAI_API_KEY (OpenRouter serves no embeddings for
+    most models), else "local": the hashing embedder or the small static model."""
+    return "openai" if openai_key() and os.getenv("COPILOT_MODE", "").strip().lower() != "demo" else "local"
 
 
 def openai_base_url() -> str:

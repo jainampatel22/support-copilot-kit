@@ -182,7 +182,7 @@ def test_model_that_repeats_injected_text_falls_back(copilot, monkeypatch):
 def test_dead_chat_model_is_counted_paused_and_shown_in_health(copilot, monkeypatch):
     """Re-drill finding: with a dead chat endpoint every answer quietly fell back to extractive,
     with no log line, no metric and a health check that said nothing about it."""
-    import copilot.compose as compose_mod
+    import copilot.llm as llm_mod
     from copilot import config as cfg
     from copilot.breaker import CHAT
     from copilot.metrics import COUNTERS
@@ -193,7 +193,7 @@ def test_dead_chat_model_is_counted_paused_and_shown_in_health(copilot, monkeypa
         calls.append(req.full_url)
         raise OSError("Connection refused")
 
-    monkeypatch.setattr(compose_mod.urllib.request, "urlopen", refused)
+    monkeypatch.setattr(llm_mod.urllib.request, "urlopen", refused)
     monkeypatch.setattr(cfg, "mode", lambda: "openai")
     CHAT.state.clear()
     before = sum(COUNTERS.get("chat_errors", {}).values())
