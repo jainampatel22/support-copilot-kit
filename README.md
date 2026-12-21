@@ -539,35 +539,39 @@ npx -y vercel@latest deploy --prod               -> https://support-copilot-kit.
 
 `API_URL` on the web project overrides the API address; the default on Vercel is `https://support-copilot-kit-api.vercel.app`. On Vercel the API detects `VERCEL`, keeps SQLite at `/tmp/support-copilot-kit/ledgerly.db` and indexes the fixtures when an instance starts. The dashboard shows "Public demo: data resets when the server restarts". `.vercelignore` keeps the upload to the API code, the customer config, the fixtures, the eval result files and `models/potion-base-8M`. The model folder is gitignored, so the CLI uploads the copy `make embed-model` fetched (pinned revision, SHA-256 checked). A deploy without it still works: health then says `local_model: hashing (no model files ...)` and the answers match the "without the local model" row above.
 
-What I ran against the live URLs after the deploy:
+What I ran against the live URLs after the v5 deploy (key set on the API project only):
 
 ```
 $ curl -s https://support-copilot-kit-api.vercel.app/api/health
-{"status": "ok", "llm_mode": "demo", "public_demo": true, "documents": 82, "chunks": 192,
- "embedder": "hashing-512", "local_model": "potion-base-8M (guard word weights, sentence scoring)"}   (0.63 s)
+status ok | llm_mode "live: gemini-3.5-flash-lite" | provider gemini | engine gemini
+local_model "potion-base-8M (guard word weights, sentence scoring)"
 $ curl -s https://support-copilot-kit-api.vercel.app/api/ready
-{"ready":true}
+{"ready":true} 200
 $ curl -s -X POST https://support-copilot-kit.vercel.app/api/ask   (through the web's /api rewrite)
   -d '{"question":"How long do ACH payments take to clear?"}'
-answered | writer demo | ACH payments take 3 to 5 business days to clear. [1] The invoice shows as Processing
-until the payment clears, and then changes to Paid. [1] | cites [(1, 'help:bank-transfers-ach', 'updated 2025-01-30')]
-$ curl -s -X POST https://support-copilot-kit.vercel.app/api/ask -d '{"question":"Can my clients pay invoices with PayPal?"}'
-escalate | writer none | I don't know. The Ledgerly sources do not cover this well enough to answer safely.
-Escalate to tier 2 (billing and integrations). | ['evidence covers 43% of the question terms (need 55%)']
-GET / 200, /app 200, /app/ask 200, /app/drafts 200
+answered | writer {'mode': 'live', 'provider': 'gemini', 'model': 'gemini-3.5-flash-lite'}
+ACH payments take 3 to 5 business days to clear. [1] | notes ['moved 1 citation(s) after the full stop'] | faithfulness 1.0
 
 $ cd web && WEB_URL=https://support-copilot-kit.vercel.app node scripts/verify-live.mjs
 ok  landing https://support-copilot-kit.vercel.app/ (support-copilot-kit)
-ok  dashboard: mode badge "Demo mode · offline", public demo note shown
-ok  answer: "ACH payments take 3 to 5 business days to clear. 1 The invoice shows as Processing until the payment clears, a" (written by: demo (extractive))
+ok  dashboard: mode badge "live: gemini-3.5-flash-lite", public demo note shown
+ok  answer: "ACH payments take 3 to 5 business days to clear. 1 The invoice shows as Processing until the payment clears, a" (written by: demo fallback (HTTPError: HTTP Error 503: Service Unavailable))
+...
+live check passed
+$ (70 s later, after the pause the 503 started) node scripts/verify-live.mjs
+ok  landing https://support-copilot-kit.vercel.app/ (support-copilot-kit)
+ok  dashboard: mode badge "live: gemini-3.5-flash-lite", public demo note shown
+ok  answer: "ACH payments take 3 to 5 business days to clear. 1" (written by: live: gemini-3.5-flash-lite)
 ok  citation [1] opens "Bank transfers and ACH payments", highlighted: "ACH payments take 3 to 5 business days to clear."
-ok  unanswerable question escalated: "Queued for tier 2 (billing and integrations) as esc_acf3d91cfc17, with this trace attached."
-ok  draft written (trace tr_97b65945280d), no customer email or workspace id in it
+ok  unanswerable question escalated: "Queued for tier 2 (billing and integrations) as esc_c29f34206aba, with this trace attached."
+ok  draft written (trace tr_c3b406be7bec), no customer email or workspace id in it
 ok  draft approved
-ok  Drafts queue shows the draft approved by "Live check 08:40:13"
-ok  audit log has the approval by "Live check 08:40:13" (demo replay rows on this instance: 0)
+ok  Drafts queue shows the draft approved by "Live check 10:12:56"
+ok  audit log has the approval by "Live check 10:12:56" (demo replay rows on this instance: 0)
 live check passed
 ```
+
+The first run shows the fallback working as designed: Gemini's free tier answered 503, the copilot used the extractive answer with the reason on the badge, and paused the model for 60 s.
 
 To check the journal on the live site without waiting for Vercel to switch instances, I sent one request the way a fresh instance would see it: an approve for a draft id it had never created, with a journal holding only the draft request. The instance replayed the draft (same derived id) and approved it: `POST /api/drafts/dr_85077ea2e8e0/approve -> dr_85077ea2e8e0 approved`.
 
