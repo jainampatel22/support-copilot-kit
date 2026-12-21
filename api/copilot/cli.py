@@ -37,7 +37,9 @@ def export_feedback(conn) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="copilot")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("ingest", help="index or re-index the customer's sources")
+    ing = sub.add_parser("ingest", help="index or re-index the customer's sources")
+    ing.add_argument("--allow-removals", action="store_true",
+                     help="accept a run that removes more than ingest.max_removal_share of a source")
     sub.add_parser("export-feedback", help="save answers marked wrong as eval regressions")
     sub.add_parser("check-config", help="validate the customer config and exit")
     a = sub.add_parser("ask", help="ask a question")
@@ -56,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     c = Copilot(store.connect(config.db_path()))
     if args.cmd == "ingest":
-        stats = c.reindex(actor="cli")
+        stats = c.reindex(actor="cli", allow_removals=args.allow_removals)
         print(json.dumps(stats.as_dict(), indent=2))
         bad = [s for s in stats.sources if s["status"] != "ok"]
         for s in bad:

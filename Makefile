@@ -27,7 +27,7 @@ setup: $(VPY) web/node_modules embed-model
 
 # A broken source prints its error but does not stop the demo: the Sources page shows it too.
 ingest: $(VPY)
-	-cd api && $(VPY) -m copilot.cli ingest
+	-cd api && $(VPY) -m copilot.cli ingest $(if $(ALLOW_REMOVALS),--allow-removals,)
 
 api: $(VPY)
 	cd api && $(VPY) -m uvicorn copilot.app:app --host 127.0.0.1 --port $(API_PORT)
