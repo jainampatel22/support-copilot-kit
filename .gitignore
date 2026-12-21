@@ -13,3 +13,4 @@ evals/results/bug-*.json
 models/
 var/
 .vercel
+.env*
