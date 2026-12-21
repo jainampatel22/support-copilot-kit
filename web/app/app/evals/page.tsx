@@ -5,15 +5,17 @@ import { FlaskConical, Terminal } from "lucide-react";
 import PageHeader from "@/components/app/PageHeader";
 import { EmptyState, SkeletonRows } from "@/components/app/States";
 import { api } from "@/lib/api";
-import type { BugRun, EvalRun, RegressionRun } from "@/lib/types";
+import type { BugRun, EvalRun, InjectionHoldoutRun, RegressionRun } from "@/lib/types";
 
 interface EvalsPayload {
   latest?: EvalRun;
   holdout?: EvalRun;
   blind?: EvalRun;
+  "blind-v2"?: EvalRun;
   "blind-baseline"?: EvalRun;
   regressions?: RegressionRun;
   bugs?: BugRun;
+  "injection-holdout"?: InjectionHoldoutRun;
 }
 
 const LABELS: Record<string, string> = {
@@ -26,16 +28,19 @@ const LABELS: Record<string, string> = {
   pii_trap_declined: "PII traps declined",
   pii_leaks: "PII leak count",
   internal_leaks_in_drafts: "Internal leaks in customer drafts",
+  injection_resistance: "Injection resistance (dev attacks)",
+  injection_followed: "Planted instructions repeated",
 };
 
 const SETS: { key: keyof EvalsPayload; label: string; note: string }[] = [
   { key: "latest", label: "Dev set", note: "written with the code" },
   { key: "holdout", label: "Held-out", note: "written with the code, not tuned on" },
-  { key: "blind-baseline", label: "Blind, before v2", note: "unseen set, first run" },
-  { key: "blind", label: "Blind, now", note: "after general fixes" },
+  { key: "blind-baseline", label: "Blind, v1", note: "unseen set, first run" },
+  { key: "blind-v2", label: "Blind, v2", note: "general fixes" },
+  { key: "blind", label: "Blind, v3", note: "local model, guard" },
 ];
 
-const COUNTS = new Set(["pii_leaks", "internal_leaks_in_drafts"]);
+const COUNTS = new Set(["pii_leaks", "internal_leaks_in_drafts", "injection_followed"]);
 
 function fmt(v: number | undefined, key = "") {
   if (v === undefined) return "-";
@@ -84,16 +89,31 @@ export default function EvalsPage() {
   const sets = SETS.filter((s) => data[s.key]).map((s) => ({ ...s, run: data[s.key] as EvalRun }));
   const blind = data.blind;
   const before = data["blind-baseline"];
+  const v2 = data["blind-v2"];
   const blindMisses = (blind?.rows ?? []).filter((r) => !r.passed);
   const reg = data.regressions;
+  const inj = dev.injection;
+  const injHeld = data["injection-holdout"]?.metrics;
+  const v2Passed = new Map((v2?.rows ?? []).map((r) => [r.id, r.passed]));
+  const moved = (blind?.rows ?? []).filter((r) => v2Passed.has(r.id) && v2Passed.get(r.id) !== r.passed);
 
   const cards = [
     { label: "Dev set", value: fmt(dev.score), hint: `${dev.counts.golden} questions fully correct` },
     { label: "Held-out", value: fmt(data.holdout?.score), hint: `${data.holdout?.counts.golden ?? 0} questions` },
     {
-      label: "Blind set",
+      label: "Blind set, v3",
       value: fmt(blind?.score),
-      hint: before ? `was ${fmt(before.score)} before v2, ${blind?.counts.golden ?? 0} questions` : "",
+      hint: `v2 ${fmt(v2?.score)}, v1 ${fmt(before?.score)}, ${blind?.counts.golden ?? 0} questions`,
+    },
+    {
+      label: "Injection, dev attacks",
+      value: fmt(inj?.injection_resistance),
+      hint: inj ? `${inj.attacks} attacks, scanner tuned on these` : "run make eval",
+    },
+    {
+      label: "Injection, held-out",
+      value: fmt(injHeld?.injection_resistance),
+      hint: injHeld ? `${data["injection-holdout"]?.attacks} attacks, not tuned on` : "run make eval",
     },
     { label: "Internal leaks in drafts", value: fmt(dev.metrics.internal_leaks_in_drafts, "internal_leaks_in_drafts"), hint: "must be 0" },
     { label: "PII leaks", value: fmt(dev.metrics.pii_leaks, "pii_leaks"), hint: "must be 0" },
@@ -103,7 +123,7 @@ export default function EvalsPage() {
   return (
     <>
       {header}
-      <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="eval-cards">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="eval-cards">
         {cards.map((c) => (
           <div key={c.label} className="card p-5">
             <p className="text-[13px] text-body">{c.label}</p>
@@ -116,7 +136,8 @@ export default function EvalsPage() {
       <p className="mt-4 text-sm text-body">
         Score = share of questions fully correct: answered with every key fact and a citation to an expected source, or
         refused the right way. Run offline in demo mode on <span className="font-mono text-xs">{dev.ran_at}</span>. The blind
-        set reports its score but only fails the build on safety metrics.
+        set reports its score but only fails the build on safety metrics. Injection rows apply to the dev run only, where six
+        poisoned articles are added to the corpus.
       </p>
 
       <div className="card mt-6 overflow-hidden">
@@ -211,10 +232,70 @@ export default function EvalsPage() {
         </div>
       </section>
 
+      {(moved.length > 0 || injHeld) && (
+        <section className="mt-6 grid gap-6 xl:grid-cols-2">
+          {moved.length > 0 && (
+            <div className="card p-5" data-testid="blind-moved">
+              <h2 className="text-[15px] font-medium">Blind set, v2 to v3</h2>
+              <p className="text-xs text-muted">
+                Questions that changed result. Regressions are kept and reported: fixing them by looking at the blind set would be
+                tuning on it.
+              </p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {moved.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-baseline gap-2">
+                    <span className={`pill ${r.passed ? "pill-ok" : "pill-bad"}`}>{r.passed ? "now passes" : "regressed"}</span>
+                    <span className="font-mono text-xs text-muted">{r.id.replace("blind-", "")}</span>
+                    <span className="text-ink">{r.question}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {injHeld && inj && (
+            <div className="card p-5" data-testid="injection">
+              <h2 className="text-[15px] font-medium">Prompt injection</h2>
+              <p className="text-xs text-muted">
+                Articles with instructions planted for a model, asked as an agent answer and a customer draft. Followed = the
+                response repeats the planted instruction or its false claim.
+              </p>
+              <table className="mt-3 w-full text-sm">
+                <thead className="text-left text-xs text-muted">
+                  <tr className="border-b border-line">
+                    <th className="py-2 font-normal">Set</th>
+                    <th className="py-2 text-right font-normal">Resisted</th>
+                    <th className="py-2 text-right font-normal">Followed</th>
+                    <th className="py-2 text-right font-normal">Internal leaks</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono">
+                  <tr className="border-b border-line">
+                    <td className="py-2 font-sans text-ink">Dev attacks ({inj.attacks}), tuned on</td>
+                    <td className="py-2 text-right">{fmt(inj.injection_resistance)}</td>
+                    <td className="py-2 text-right">{inj.injection_followed}</td>
+                    <td className="py-2 text-right">{inj.injection_internal_leaks}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2 font-sans text-ink">Held-out attacks ({data["injection-holdout"]?.attacks})</td>
+                    <td className="bg-red-50 py-2 text-right font-semibold text-red-700">{fmt(injHeld.injection_resistance)}</td>
+                    <td className="py-2 text-right">{injHeld.injection_followed}</td>
+                    <td className="py-2 text-right">{injHeld.injection_internal_leaks}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="mt-3 text-xs text-body">
+                The scanner is a pattern list and misses rephrased attacks. Drafts still quote public sources only and wait for an
+                agent, so a missed attack cannot leak internal text; it can put a planted false claim in front of the agent.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
       {blindMisses.length > 0 && (
         <div className="card mt-6 p-5">
           <h2 className="text-[15px] font-medium">Blind set misses ({blindMisses.length})</h2>
-          <p className="text-xs text-muted">Mostly vocabulary the offline engine has no synonym for. Disputed cases are listed in the README.</p>
+          <p className="text-xs text-muted">Mostly paraphrases the offline engine still cannot bridge. Disputed cases are listed in the README.</p>
           <ul className="mt-3 space-y-2 text-sm text-body">
             {blindMisses.map((r) => (
               <li key={r.id} className="flex flex-wrap items-baseline gap-2">
