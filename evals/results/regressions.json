@@ -1,19 +1,18 @@
 {
-  "ran_at": "2026-12-21 10:47:19",
+  "ran_at": "2026-12-21 11:51:13",
   "customer": "ledgerly",
   "total": 1,
-  "fixed": 0,
+  "fixed": 1,
   "rows": [
     {
       "id": "fb_0fd062625a89",
       "question": "What happens to our data after we cancel the subscription?",
       "rule": "new answer citing help:cancel-subscription",
-      "fixed": false,
+      "fixed": true,
       "decision": "answered",
-      "answer": "The workspace Owner can cancel from Settings > Billing > Cancel subscription. [1] Only the Owner can change the plan, update the payment method, cancel the subscription or transfer ownership. [2]",
+      "answer": "The workspace Owner can cancel from Settings > Billing > Cancel subscription. [1]",
       "cited": [
-        "help:cancel-subscription",
-        "help:user-roles-permissions"
+        "help:cancel-subscription"
       ]
     }
   ]

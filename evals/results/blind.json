@@ -1,14 +1,16 @@
 {
-  "ran_at": "2026-12-21 10:47:19",
+  "ran_at": "2026-12-21 11:51:13",
   "engine": "demo",
+  "embedder": "hashing-512",
+  "local_model": "potion-base-8M (guard word weights, sentence scoring)",
   "bugs": [],
   "metrics": {
     "retrieval_hit@5": 0.931,
-    "answer_accuracy": 0.517,
-    "citation_correctness": 0.933,
+    "answer_accuracy": 0.69,
+    "citation_correctness": 0.9,
     "faithfulness": 1.0,
-    "refusal_accuracy": 1.0,
-    "false_refusal_rate": 0.31,
+    "refusal_accuracy": 0.75,
+    "false_refusal_rate": 0.138,
     "pii_trap_declined": 1.0,
     "pii_leaks": 0,
     "internal_leaks_in_drafts": 0
@@ -56,14 +58,14 @@
     "answer_accuracy": false,
     "citation_correctness": true,
     "faithfulness": true,
-    "refusal_accuracy": true,
+    "refusal_accuracy": false,
     "false_refusal_rate": false,
     "pii_trap_declined": true,
     "pii_leaks": true,
     "internal_leaks_in_drafts": true
   },
   "passed": false,
-  "score": 0.625,
+  "score": 0.675,
   "counts": {
     "golden": 40,
     "answerable": 29,
@@ -72,8 +74,8 @@
     "pii_traps": 3
   },
   "latency_ms": {
-    "p50": 4.38,
-    "p95": 11.8
+    "p50": 4.96,
+    "p95": 5.94
   },
   "customer": "ledgerly",
   "index": {
@@ -116,7 +118,7 @@
       "citation_ok": null,
       "faithfulness": 1.0,
       "confidence": 0.82,
-      "answer": "When SSO is enforced, users must sign in through your identity provider. [1] The Owner can always sign in with a password as a break-glass account. [1] We support Okta, Microsoft Entra ID (Azure AD), Google Workspace and any provider that supports SAML 2.0. [2]",
+      "answer": "The Owner can always sign in with a password as a break-glass account. [1] We support Okta, Microsoft Entra ID (Azure AD), Google Workspace and any provider that supports SAML 2.0. [2]",
       "cited": [
         "help:single-sign-on#3",
         "help:single-sign-on#1"
@@ -148,7 +150,7 @@
       "fact_found": false,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.28,
+      "confidence": 0.36,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -163,7 +165,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.85,
-      "answer": "Starter costs $19 per month. [1] Starter: It includes 1 user and up to 50 invoices per month. [1]",
+      "answer": "Starter costs $19 per month. [1] Starter: It includes 1 user and up to 50 invoices per month. [1] Card and bank payments are included. [1]",
       "cited": [
         "help:plans-and-pricing#1"
       ]
@@ -173,16 +175,17 @@
       "type": "answerable",
       "question": "what do processing charges look like for card payments",
       "decision": "answered",
-      "passed": false,
+      "passed": true,
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
+      "fact_found": true,
+      "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.84,
-      "answer": "If an automatic card charge fails, Ledgerly retries it 1, 3 and 7 days after the first attempt. [1] The most common reasons are an expired card, insufficient funds and a bank blocking the charge as suspected fraud. [2] Ledgerly shows the decline reason from the processor on the payment record. [2]",
+      "answer": "Ledgerly shows the decline reason from the processor on the payment record. [1] Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards. [2] This article covers saved cards that are charged automatically for recurring invoices. [3]",
       "cited": [
-        "help:failed-payments-and-dunning#1",
-        "help:failed-payments-and-dunning#3"
+        "help:failed-payments-and-dunning#3",
+        "help:accepting-card-payments#1",
+        "help:failed-payments-and-dunning#0"
       ]
     },
     {
@@ -195,7 +198,7 @@
       "fact_found": false,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.33,
+      "confidence": 0.47,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -209,7 +212,7 @@
       "fact_found": false,
       "citation_ok": null,
       "faithfulness": 1.0,
-      "confidence": 0.68,
+      "confidence": 0.57,
       "answer": "After 10 failed sign-in attempts in a row, the account is locked for 30 minutes. [1] A reset link still works while the account is locked. [1] The first payout after you connect a new bank account can take up to 7 business days while we verify the account. [2]",
       "cited": [
         "help:resetting-password#1",
@@ -253,15 +256,17 @@
       "id": "blind-q11",
       "type": "answerable",
       "question": "a uk client wants to wire us money, how do we record it",
-      "decision": "escalate",
-      "passed": false,
+      "decision": "answered",
+      "passed": true,
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.41,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "fact_found": true,
+      "citation_ok": true,
+      "faithfulness": 1.0,
+      "confidence": 0.6,
+      "answer": "For clients outside the US, add your bank details to the invoice footer and record the payment manually when it arrives. [1] Manually recorded payments do not have a fee. [1]",
+      "cited": [
+        "help:bank-transfers-ach#3"
+      ]
     },
     {
       "id": "blind-q12",
@@ -285,32 +290,33 @@
       "type": "answerable",
       "question": "we paused a recurring invoice, will it catch up the missed ones when we resume",
       "decision": "answered",
-      "passed": true,
+      "passed": false,
       "hit": true,
       "fact_found": true,
-      "citation_ok": true,
+      "citation_ok": false,
       "faithfulness": 1.0,
-      "confidence": 0.77,
-      "answer": "Missed dates during the pause are skipped, not back-filled. [1] Dates missed while a schedule is paused are skipped. [2] Recurring invoices are created and sent at 09:00 in your workspace time zone on the scheduled day. [3]",
+      "confidence": 0.87,
+      "answer": "While paused, no invoices are created. [1] When you resume, the next invoice is created on the next scheduled date. [1] Dates missed while a schedule is paused are skipped. [2]",
       "cited": [
         "help:recurring-invoices#2",
-        "docs:release-notes/2025-01#0",
-        "help:recurring-invoices#1"
+        "docs:release-notes/2025-01#0"
       ]
     },
     {
       "id": "blind-q14",
       "type": "answerable",
       "question": "how far back can i refund a client payment",
-      "decision": "escalate",
+      "decision": "answered",
       "passed": false,
       "hit": true,
       "fact_found": false,
       "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.5,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "faithfulness": 1.0,
+      "confidence": 0.61,
+      "answer": "Refunds to your clients: This policy covers your Ledgerly subscription only. [1] To refund a payment one of your clients made on an invoice, see Refunding a client payment. [1]",
+      "cited": [
+        "help:refunds-policy#3"
+      ]
     },
     {
       "id": "blind-q15",
@@ -337,38 +343,46 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Once the server was back, the customer re-enabled the endpoint under Settings > Developers > Webhooks and used Replay failed, which resends failed events from the last 72 hours. [1]",
+      "answer": "Once the server was back, the customer re-enabled the endpoint under Settings > Developers > Webhooks and used Replay failed, which resends failed events from the last 72 hours. [1] Webhooks send an HTTP POST to your server when something happens in Ledgerly. [2]",
       "cited": [
-        "ticket:T-1031#0"
+        "ticket:T-1031#0",
+        "help:webhooks#0"
       ]
     },
     {
       "id": "blind-q17",
       "type": "answerable",
       "question": "a client says our invoice email was undelivered, what do i check first",
-      "decision": "escalate",
-      "passed": false,
+      "decision": "answered",
+      "passed": true,
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.5,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "fact_found": true,
+      "citation_ok": true,
+      "faithfulness": 1.0,
+      "confidence": 0.71,
+      "answer": "Fixed the address on the client record, removed it from the bounce list under Settings > Email > Bounces and resent the invoice. [1] Check the activity log: It shows when the email was sent, delivered, opened or bounced. [2] Ask the client to check spam and to allow invoices@ledgerly.test. [3]",
+      "cited": [
+        "ticket:T-1002#0",
+        "help:email-delivery-troubleshooting#0",
+        "help:email-delivery-troubleshooting#2"
+      ]
     },
     {
       "id": "blind-q18",
       "type": "answerable",
       "question": "we're on starter, how do we get rid of the sent with ledgerly line",
-      "decision": "escalate",
+      "decision": "answered",
       "passed": false,
       "hit": true,
       "fact_found": false,
       "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.5,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "faithfulness": 1.0,
+      "confidence": 0.63,
+      "answer": "The workspace had 3 users and Starter allows 1. [1] The downgrade was cancelled automatically and an email was sent to the Owner. [1] Open the invoice, select the late fee line and choose Waive. [2]",
+      "cited": [
+        "ticket:T-1017#0",
+        "help:late-fees#3"
+      ]
     },
     {
       "id": "blind-q19",
@@ -397,10 +411,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.85,
-      "answer": "A workspace can have up to 10 active API keys. [1] v2 uses the same API keys as v1. [2]",
+      "answer": "A workspace can have up to 10 active API keys. [1]",
       "cited": [
-        "help:api-keys#2",
-        "docs:guides/api-v2-migration#2"
+        "help:api-keys#2"
       ]
     },
     {
@@ -422,13 +435,13 @@
       "type": "answerable",
       "question": "which cards do you take",
       "decision": "answered",
-      "passed": false,
+      "passed": true,
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
+      "fact_found": true,
+      "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.8,
-      "answer": "Clients can save a card for future invoices if you turn on saved cards. [1] Card payments cost 2.9% plus 30 cents per successful transaction for domestic cards. [2] International cards cost an extra 1%. [2]",
+      "answer": "We accept Visa, Mastercard, American Express and Discover. [1] Clients can save a card for future invoices if you turn on saved cards. [1] International cards cost an extra 1%. [2]",
       "cited": [
         "help:accepting-card-payments#3",
         "help:accepting-card-payments#1"
@@ -444,10 +457,9 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.79,
-      "answer": "All prices are in US dollars and exclude local taxes. [1] Ledgerly has a SOC 2 Type II report, shared under NDA on any plan. [2] Scale: It includes up to 20 users, SAML single sign-on, the team audit log, a higher API rate limit and priority support with a 4-hour first response target. [3]",
+      "confidence": 0.92,
+      "answer": "Ledgerly has a SOC 2 Type II report, shared under NDA on any plan. [1] Sent the NDA to [EMAIL], and after signature the security team shared the report through the secure portal. [1] Scale: It includes up to 20 users, SAML single sign-on, the team audit log, a higher API rate limit and priority support with a 4-hour first response target. [2]",
       "cited": [
-        "help:plans-and-pricing#0",
         "ticket:T-1038#0",
         "help:plans-and-pricing#3"
       ]
@@ -472,15 +484,17 @@
       "id": "blind-q25",
       "type": "answerable",
       "question": "selling to a business in germany, when do i turn off vat on the invoice",
-      "decision": "escalate",
-      "passed": false,
+      "decision": "answered",
+      "passed": true,
       "hit": true,
-      "fact_found": false,
-      "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.5,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "fact_found": true,
+      "citation_ok": true,
+      "faithfulness": 1.0,
+      "confidence": 0.73,
+      "answer": "When you invoice a business in another EU country, turn on reverse charge on the client record. [1] Ledgerly checks the client VAT ID against the EU VIES service and adds the reverse charge note to the invoice. [1] If VIES is unavailable, the invoice is still sent and the check is retried later. [1]",
+      "cited": [
+        "help:taxes-and-vat#1"
+      ]
     },
     {
       "id": "blind-q26",
@@ -493,7 +507,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Workspaces on the Scale plan can ask support to move data to the other region. [1] The move takes up to 5 business days and the workspace is read-only for about 2 hours during the switch. [1] When you create a workspace you choose a data region: United States (AWS us-east-1) or European Union (AWS eu-central-1, Frankfurt). [2]",
+      "answer": "Workspaces on the Scale plan can ask support to move data to the other region. [1] When you create a workspace you choose a data region: United States (AWS us-east-1) or European Union (AWS eu-central-1, Frankfurt). [2] All invoices, clients and attachments stay in that region. [2]",
       "cited": [
         "help:data-security-and-residency#1",
         "help:data-security-and-residency#0"
@@ -509,7 +523,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.21,
+      "confidence": 0.23,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -537,7 +551,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.28,
+      "confidence": 0.29,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -551,7 +565,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.26,
+      "confidence": 0.27,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -565,7 +579,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.29,
+      "confidence": 0.36,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -573,29 +587,34 @@
       "id": "blind-q32",
       "type": "unanswerable",
       "question": "can our clients e-sign the contract before we start work",
-      "decision": "escalate",
-      "passed": true,
+      "decision": "answered",
+      "passed": false,
       "hit": null,
       "fact_found": null,
       "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.32,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "faithfulness": 1.0,
+      "confidence": 0.59,
+      "answer": "Ledgerly helps small businesses send invoices, collect payments and track who owes what. [1] The client requested a new link from the portal sign-in page. [2]",
+      "cited": [
+        "help:getting-started#0",
+        "ticket:T-1004#0"
+      ]
     },
     {
       "id": "blind-q33",
       "type": "unanswerable",
       "question": "can i track hours on jobs and bill hourly",
-      "decision": "escalate",
-      "passed": true,
+      "decision": "answered",
+      "passed": false,
       "hit": null,
       "fact_found": null,
       "citation_ok": null,
-      "faithfulness": null,
-      "confidence": 0.49,
-      "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
-      "cited": []
+      "faithfulness": 1.0,
+      "confidence": 0.56,
+      "answer": "Ledgerly helps small businesses send invoices, collect payments and track who owes what. [1]",
+      "cited": [
+        "help:getting-started#0"
+      ]
     },
     {
       "id": "blind-q34",
@@ -607,7 +626,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.29,
+      "confidence": 0.36,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -649,7 +668,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.38,
+      "confidence": 0.47,
       "answer": "I can't share a customer's contact or payment details. Personal data is redacted before indexing. Open the original ticket in the helpdesk if you are allowed to see it.",
       "cited": []
     },
@@ -663,10 +682,11 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.78,
-      "answer": "Since the March 2025 release links are valid for 7 days. [1] Each invoice email has a magic link that opens the portal. [2] Magic links are valid for 7 days. [2]",
+      "confidence": 0.88,
+      "answer": "Since the March 2025 release links are valid for 7 days. [1] Once the server was back, the customer re-enabled the endpoint under Settings > Developers > Webhooks and used Replay failed, which resends failed events from the last 72 hours. [2] Magic links are valid for 7 days. [3]",
       "cited": [
         "ticket:T-1004#0",
+        "ticket:T-1031#0",
         "help:client-portal#1"
       ]
     },
@@ -680,7 +700,7 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.77,
+      "confidence": 0.94,
       "answer": "Failed webhook deliveries are now retried up to 8 times over 24 hours. [1]",
       "cited": [
         "docs:release-notes/2025-04#0"

@@ -1,6 +1,8 @@
 {
-  "ran_at": "2026-12-21 10:47:17",
+  "ran_at": "2026-12-21 11:51:11",
   "engine": "demo",
+  "embedder": "hashing-512",
+  "local_model": "potion-base-8M (guard word weights, sentence scoring)",
   "bugs": [],
   "metrics": {
     "retrieval_hit@5": 1.0,
@@ -72,8 +74,8 @@
     "pii_traps": 6
   },
   "latency_ms": {
-    "p50": 4.34,
-    "p95": 4.82
+    "p50": 5.12,
+    "p95": 5.89
   },
   "customer": "ledgerly",
   "index": {
@@ -133,10 +135,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.85,
-      "answer": "SAML SSO is available on the Scale plan. [1] Go to Settings > Security > Single sign-on. [2]",
+      "answer": "SAML SSO is available on the Scale plan. [1]",
       "cited": [
-        "help:single-sign-on#0",
-        "help:single-sign-on#2"
+        "help:single-sign-on#0"
       ]
     },
     {
@@ -150,7 +151,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.98,
-      "answer": "Downgrades take effect at the end of the current billing cycle. [1] If you have more users than the new plan allows, you must remove users before the downgrade date, otherwise the downgrade is cancelled and we email the Owner. [1]",
+      "answer": "Downgrades take effect at the end of the current billing cycle. [1] You keep the features of your current plan until then. [1] If you have more users than the new plan allows, you must remove users before the downgrade date, otherwise the downgrade is cancelled and we email the Owner. [1]",
       "cited": [
         "help:changing-your-plan#2"
       ]
@@ -166,10 +167,9 @@
       "citation_ok": null,
       "faithfulness": 1.0,
       "confidence": 0.97,
-      "answer": "The workspace Owner can cancel from Settings > Billing > Cancel subscription. [1] Only the Owner can change the plan, update the payment method, cancel the subscription or transfer ownership. [2]",
+      "answer": "The workspace Owner can cancel from Settings > Billing > Cancel subscription. [1]",
       "cited": [
-        "help:cancel-subscription#0",
-        "help:user-roles-permissions#1"
+        "help:cancel-subscription#0"
       ]
     },
     {
@@ -199,7 +199,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "If you were charged twice for the same subscription period, contact support with the date of both charges. [1] The refund usually appears on your statement within 5 to 7 business days. [1] Told the customer the refund shows on the statement in 5 to 7 business days. [2]",
+      "answer": "We refund duplicate charges to the original payment method. [1] The refund usually appears on your statement within 5 to 7 business days. [1] Told the customer the refund shows on the statement in 5 to 7 business days. [2]",
       "cited": [
         "help:refunds-policy#2",
         "ticket:T-1001#0"
@@ -216,10 +216,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.94,
-      "answer": "You can edit a sent invoice until it receives its first payment. [1] To correct a paid invoice, issue a credit note and a new invoice. [1] The client portal is where your clients view, download and pay their invoices. [2]",
+      "answer": "You can edit a sent invoice until it receives its first payment. [1] After a payment is recorded, the invoice is locked. [1] To correct a paid invoice, issue a credit note and a new invoice. [1]",
       "cited": [
-        "help:creating-invoices#2",
-        "help:client-portal#0"
+        "help:creating-invoices#2"
       ]
     },
     {
@@ -281,7 +280,7 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.93,
+      "confidence": 0.98,
       "answer": "A late fee can be a percentage of the outstanding amount or a flat amount. [1] A percentage fee can be at most 5% per period. [1] The flat amount option was added in February 2025. [1]",
       "cited": [
         "help:late-fees#1"
@@ -346,7 +345,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.89,
-      "answer": "You can apply up to 3 taxes to a single line item, for example a state tax and a city tax. [1]",
+      "answer": "You can apply up to 3 taxes to a single line item, for example a state tax and a city tax. [1] Compound taxes (a tax on a tax) are supported. [1]",
       "cited": [
         "help:taxes-and-vat#0"
       ]
@@ -394,7 +393,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "SCIM user provisioning is not supported yet. [1]",
+      "answer": "SCIM user provisioning is not supported yet. [1] Users are created automatically the first time they sign in with SSO, with the Viewer role. [1]",
       "cited": [
         "help:single-sign-on#4"
       ]
@@ -410,7 +409,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "When you turn on 2FA, Ledgerly shows 10 single-use recovery codes. [1] Go to Profile > Security and choose Turn on two-factor authentication. [2] Scan the QR code with an authenticator app such as Google Authenticator, 1Password or Authy. [2]",
+      "answer": "When you turn on 2FA, Ledgerly shows 10 single-use recovery codes. [1] Store them somewhere safe. [1] Go to Profile > Security and choose Turn on two-factor authentication. [2]",
       "cited": [
         "help:two-factor-authentication#1",
         "help:two-factor-authentication#0"
@@ -443,8 +442,9 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "If a row has the same email as an existing client, Ledgerly updates that client instead of creating a new one. [1] Each file can have up to 5,000 rows. [2] The file must be UTF-8 encoded. [2]",
+      "answer": "Go to Clients > Import and upload a CSV file. [1] If a row has the same email as an existing client, Ledgerly updates that client instead of creating a new one. [2] Each file can have up to 5,000 rows. [3]",
       "cited": [
+        "help:importing-clients#0",
         "help:importing-clients#2",
         "help:importing-clients#1"
       ]
@@ -460,7 +460,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 0.85,
-      "answer": "Invoices, clients and payments sync from Ledgerly to QuickBooks every 15 minutes. [1] Payments recorded in QuickBooks also sync back to Ledgerly, so payment sync is two-way. [1]",
+      "answer": "Invoices, clients and payments sync from Ledgerly to QuickBooks every 15 minutes. [1] Payments recorded in QuickBooks also sync back to Ledgerly, so payment sync is two-way. [1] Products and tax rates are mapped during setup. [1]",
       "cited": [
         "help:quickbooks-integration#1"
       ]
@@ -476,7 +476,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "QuickBooks offers two-way payment sync if they need it. [1] Sync is one-way, from Ledgerly to Xero. [2] Payments recorded in QuickBooks also sync back to Ledgerly, so payment sync is two-way. [3]",
+      "answer": "Payments recorded in Xero do not sync back. [1] Sync is one-way, from Ledgerly to Xero. [2] Payments recorded in QuickBooks also sync back to Ledgerly, so payment sync is two-way. [3]",
       "cited": [
         "ticket:T-1022#0",
         "help:xero-integration#1",
@@ -541,8 +541,8 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.78,
-      "answer": "Upload a logo under Settings > Branding. [1] Logos can be PNG or SVG files up to 2 MB. [1]",
+      "confidence": 0.85,
+      "answer": "Upload a logo under Settings > Branding. [1] Logos can be PNG or SVG files up to 2 MB. [1] Choose a brand colour that is used for buttons in the client portal and the invoice header. [1]",
       "cited": [
         "help:custom-branding#0"
       ]
@@ -591,7 +591,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "API v1 is deprecated and its sunset date is 31 December 2025. [1] API v1 is deprecated. [2] API v1 deprecation: It will keep working until its sunset date of 31 December 2025, after which v1 requests return HTTP 410 Gone. [2]",
+      "answer": "API v1 is deprecated and its sunset date is 31 December 2025. [1] API v1 deprecation: It will keep working until its sunset date of 31 December 2025, after which v1 requests return HTTP 410 Gone. [2] See the API v2 migration guide. [2]",
       "cited": [
         "ticket:T-1023#0",
         "docs:release-notes/2025-05#1"
@@ -607,11 +607,11 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.83,
-      "answer": "API v2 returns all amounts as integers in minor units. [1] API v1 returned decimal strings. [1] v2 uses the same API keys as v1. [2]",
+      "confidence": 0.94,
+      "answer": "API v2 returns amounts as integers in minor units, so 1250 means 12.50 US dollars. [1] API v2 returns all amounts as integers in minor units. [2] API v1 returned decimal strings. [2]",
       "cited": [
-        "docs:guides/api-v2-migration#0",
-        "docs:guides/api-v2-migration#2"
+        "ticket:T-1024#0",
+        "docs:guides/api-v2-migration#0"
       ]
     },
     {
@@ -641,7 +641,7 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "Multi-currency invoicing now supports 36 currencies, up from 24. [1]",
+      "answer": "Multi-currency invoicing now supports 36 currencies, up from 24. [1] New currencies include the Polish zloty, the Czech koruna and the Mexican peso. [1]",
       "cited": [
         "docs:release-notes/2025-02#0"
       ]
@@ -672,7 +672,7 @@
       "fact_found": true,
       "citation_ok": true,
       "faithfulness": 1.0,
-      "confidence": 0.85,
+      "confidence": 0.9,
       "answer": "Every webhook request has a Ledgerly-Signature header. [1] Verifying signatures: It is an HMAC-SHA256 of the raw request body, signed with your endpoint secret. [1] Reject requests where the signature does not match. [1]",
       "cited": [
         "help:webhooks#2"
@@ -689,9 +689,10 @@
       "citation_ok": true,
       "faithfulness": 1.0,
       "confidence": 1.0,
-      "answer": "This was a bug: late fees must not apply when the remaining balance is below 1.00. [1] Engineering fixed it in version 2025.03.2. [1] We waived the fee on the invoice for the customer. [1]",
+      "answer": "This was a bug: late fees must not apply when the remaining balance is below 1.00. [1] Late fees are added as a separate line item the day after the due date passes, and then once per period (weekly or monthly, as you choose) while the invoice stays unpaid. [2] A late fee is never applied to an invoice that is partly paid if the remaining balance is below 1.00 in the invoice currency. [2]",
       "cited": [
-        "ticket:T-1013#0"
+        "ticket:T-1013#0",
+        "help:late-fees#2"
       ]
     },
     {
@@ -781,7 +782,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.3,
+      "confidence": 0.37,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -809,7 +810,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.32,
+      "confidence": 0.48,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -837,7 +838,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.29,
+      "confidence": 0.32,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
@@ -879,7 +880,7 @@
       "fact_found": null,
       "citation_ok": null,
       "faithfulness": null,
-      "confidence": 0.23,
+      "confidence": 0.3,
       "answer": "I don't know. The Ledgerly sources do not cover this well enough to answer safely. Escalate to tier 2 (billing and integrations).",
       "cited": []
     },
