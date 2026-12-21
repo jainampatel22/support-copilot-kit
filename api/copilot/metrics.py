@@ -45,6 +45,10 @@ def render(conn: sqlite3.Connection | None, index_info: dict) -> str:
                "Embedding calls that failed; search fell back to keywords only.",
                [({"provider": p}, n) for (p,), n in sorted(COUNTERS.get("embedding_errors", {}).items())]
                or [({"provider": "none"}, 0)])
+    out.metric("copilot_chat_errors_total", "counter",
+               "Chat model calls that failed; the answer fell back to the extractive composer.",
+               [({"provider": p}, n) for (p,), n in sorted(COUNTERS.get("chat_errors", {}).items())]
+               or [({"provider": "none"}, 0)])
     out.metric("copilot_index_chunks", "gauge", "Chunks in the in-memory search index.", [({}, index_info["chunks"])])
     out.metric("copilot_index_documents", "gauge", "Documents in the in-memory search index.",
                [({}, index_info["documents"])])

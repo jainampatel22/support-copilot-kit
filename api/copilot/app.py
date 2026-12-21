@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from . import backup, config, customer, metrics, store
 from .embeddings import static_status
 from .obs import REQUEST_ID, Timer, log, new_request_id, setup_logging
+from .breaker import CHAT
 from .retrieval import vector_status
 from .service import Copilot
 from .tools import TOOLS, SourceType
@@ -136,12 +137,17 @@ def health():
     problems = []
     if not c.index.chunks:
         problems.append("index is empty")
-    if status_["status"] != "ok":
-        problems.append("a source failed in the last re-index")
+    if db != "ok":
+        problems.append("database cannot be trusted; restore it (docs/RUNBOOK.md, Restore)")
+    elif status_["status"] != "ok":
+        bad = [f"{s['source']} ({s['status']})" for s in status_.get("sources", []) if s.get("status") != "ok"]
+        problems.append("source not ok in the last re-index: " + (", ".join(bad) or "unknown"))
     if index_age is not None and index_age > STALE_AFTER_S:
         problems.append(f"index is {index_age} s old (limit {STALE_AFTER_S} s)")
     if vector_status():
         problems.append(f"keyword search only: {vector_status()}")
+    if CHAT.status():
+        problems.append(f"extractive answers only: {CHAT.status()}")
     if c.index.stale_vectors and config.mode() == "openai":
         problems.append(f"{c.index.stale_vectors} chunks have vectors from another model; re-index to refresh them")
     status = "down" if db != "ok" else "degraded" if problems else "ok"

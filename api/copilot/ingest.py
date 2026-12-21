@@ -25,6 +25,7 @@ import sqlite3
 import time
 from dataclasses import dataclass, field
 
+from .breaker import EMBEDDING
 from .chunking import chunk_document
 from .connectors import RawDoc, SourceError
 from . import customer
@@ -73,14 +74,18 @@ def _load(connector) -> tuple[list[RawDoc], list[str], bool]:
 
 def _embed(embedder, texts: list[str], stats: IngestStats) -> list | None:
     """Vectors, or None when the provider fails: the chunks are still stored and keyword-searchable."""
+    if EMBEDDING.skip() and stats.warnings:
+        return None  # already failed in this run: one timeout per re-index, not one per document
     try:
-        return embedder.embed(texts)
+        vectors = embedder.embed(texts)
     except Exception as exc:  # network, auth, timeout: the provider is not ours to fix here
         msg = f"embedding provider failed ({type(exc).__name__}: {exc}); stored chunks without vectors"
         if msg not in stats.warnings:
             stats.warnings.append(msg)
-            log("embedding_failed", logging.WARNING, provider=embedder.name, error=str(exc), during="ingest")
+        EMBEDDING.failed(embedder.name, exc, during="ingest")
         return None
+    EMBEDDING.ok()
+    return vectors
 
 
 def _write_doc(conn: sqlite3.Connection, doc: RawDoc, title: str, body: str, digest: str, counts: dict, embedder,

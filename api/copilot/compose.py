@@ -13,6 +13,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from . import config
+from .breaker import CHAT
 from .freshness import HISTORICAL
 from .guard import INTENT_WEIGHT, term_in
 from .glossary import expand
@@ -215,7 +216,13 @@ SYSTEM_PROMPT = (
 )
 
 
+class ProviderPaused(RuntimeError):
+    """The chat model failed less than RETRY_AFTER_S ago; not calling it again yet."""
+
+
 def compose_openai(index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
+    if CHAT.skip():
+        raise ProviderPaused(CHAT.status() or "chat model paused")
     sources = hits[:4]
     numbered = "\n\n".join(f"[{i + 1}] {h.chunk.title} / {h.chunk.section}\n{h.chunk.text}" for i, h in enumerate(sources))
     body = json.dumps({
@@ -231,8 +238,13 @@ def compose_openai(index: HybridIndex, query: str, hits: list[Hit]) -> Compositi
         data=body,
         headers={"Authorization": f"Bearer {config.openai_key()}", "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=config.openai_timeout()) as resp:  # noqa: S310
-        text = json.loads(resp.read())["choices"][0]["message"]["content"].strip()
+    try:
+        with urllib.request.urlopen(req, timeout=config.openai_timeout()) as resp:  # noqa: S310
+            text = json.loads(resp.read())["choices"][0]["message"]["content"].strip()
+    except Exception as exc:  # network, auth, timeout, bad JSON: the provider failed, not the question
+        CHAT.failed(config.openai_chat_model(), exc, during="answer")
+        raise
+    CHAT.ok()
     if any(looks_like_injection(s) for s in re.split(r"(?<=[.!?])\s+", text)) \
             and not config.bug("no-injection-filter"):
         raise ValueError("model answer repeated instruction-like text from a passage")

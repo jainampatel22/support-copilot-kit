@@ -16,7 +16,7 @@ from .compose import Composition, check_faithfulness, compose_extractive, compos
 from .connectors import build_connectors
 from .ingest import IngestStats, ingest, source_status
 from .redact import redact
-from .retrieval import Hit, HybridIndex, passage, vector_status
+from .retrieval import Hit, HybridIndex, passage
 from .tools import (
     CheckAnswerabilityOut,
     ComposeAnswerOut,
@@ -197,7 +197,7 @@ class Copilot:
             "internal_evidence": [h.as_dict() | {"text": redact(h.chunk.text).text} for h in internal_seen],
             "index_status": self.index_status(),
             "trace": {
-                "search_mode": "hybrid" if not vector_status() else f"keyword only ({vector_status()})",
+                "search_mode": index.search_mode(),
                 "conflicts": [c.as_dict() for c in conflicts],
                 "query": question if not red.total else query,
                 "query_redactions": red.counts,

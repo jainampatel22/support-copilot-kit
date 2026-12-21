@@ -2,40 +2,29 @@
 embeddings, fused with reciprocal rank fusion (RRF).
 
 If the embedding provider fails, search carries on with BM25 alone and says so
-(vector_status). After a failure it does not call the provider again for
-RETRY_AFTER_S, so a dead endpoint costs one timeout, not one per question.
+(vector_status, breaker.EMBEDDING). After a failure it does not call the provider
+again for RETRY_AFTER_S, so a dead endpoint costs one timeout, not one per question.
 Chunk vectors made by a different model than the current one are ignored
 until a re-index replaces them: mixing two models' vectors gives noise."""
 from __future__ import annotations
 
-import logging
 import math
 import sqlite3
-import threading
-import time
 from collections import Counter
 from dataclasses import dataclass
 
 from .embeddings import cosine, get_embedder, unpack, word_model
 from .glossary import expand
-from .metrics import bump
-from .obs import log
+from .breaker import EMBEDDING, RETRY_AFTER_S  # noqa: F401  (RETRY_AFTER_S re-exported for callers)
 from .text import tokens
 
 RRF_K = 60
-RETRY_AFTER_S = 60
-
-_vector_lock = threading.Lock()
-_vector_down: dict = {}  # {"since": ts, "last_try": ts, "error": str, "provider": name} while failing
+_vector_down = EMBEDDING.state  # kept for tests that reset it
 
 
 def vector_status() -> str | None:
     """None when vector search works, else why search is keyword only."""
-    with _vector_lock:
-        if not _vector_down:
-            return None
-        return (f"embedding provider {_vector_down['provider']} failing since "
-                f"{time.strftime('%H:%M:%S', time.localtime(_vector_down['since']))}: {_vector_down['error']}")
+    return EMBEDDING.status()
 
 
 @dataclass
@@ -167,25 +156,22 @@ class HybridIndex:
             for cid in top
         ]
 
+    def search_mode(self) -> str:
+        """What search ran on: both signals, or keywords only and why."""
+        if vector_status():
+            return f"keyword only ({vector_status()})"
+        if not any(c.vec for c in self.chunks):
+            return "keyword only (no chunk vectors from the current embedding model; re-index)"
+        return "hybrid"
+
     def _query_vector(self, query: str) -> list[float] | None:
         """The query embedding, or None while the provider is failing (keyword-only search)."""
-        now = time.time()
-        with _vector_lock:
-            if _vector_down and now - _vector_down["last_try"] < RETRY_AFTER_S:
-                return None
+        if EMBEDDING.skip():
+            return None
         try:
             vec = self.embedder.embed([query])[0]
         except Exception as exc:  # network, auth, timeout
-            bump("embedding_errors", self.embedder.name)
-            with _vector_lock:
-                first = not _vector_down
-                _vector_down.update({"since": _vector_down.get("since", now), "last_try": now,
-                                     "error": f"{type(exc).__name__}: {exc}"[:200], "provider": self.embedder.name})
-            log("embedding_failed", logging.ERROR if first else logging.WARNING, provider=self.embedder.name,
-                error=str(exc)[:200], during="search", fallback="keyword only")
+            EMBEDDING.failed(self.embedder.name, exc, during="search")
             return None
-        with _vector_lock:
-            if _vector_down:
-                log("embedding_recovered", provider=self.embedder.name)
-            _vector_down.clear()
+        EMBEDDING.ok()
         return vec
