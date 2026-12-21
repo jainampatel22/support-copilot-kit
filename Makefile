@@ -7,7 +7,7 @@ VPY := $(CURDIR)/$(VENV)/bin/python
 API_PORT ?= 8301
 WEB_PORT ?= 3301
 
-.PHONY: setup ingest api web demo eval eval-bugs test screenshots clean
+.PHONY: setup ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
 
 $(VPY):
 	$(PY) -m venv $(VENV)
@@ -19,8 +19,9 @@ web/node_modules:
 
 setup: $(VPY) web/node_modules
 
+# A broken source prints its error but does not stop the demo: the Sources page shows it too.
 ingest: $(VPY)
-	cd api && $(VPY) -m copilot.cli ingest
+	-cd api && $(VPY) -m copilot.cli ingest
 
 api: $(VPY)
 	cd api && $(VPY) -m uvicorn copilot.app:app --host 127.0.0.1 --port $(API_PORT)
@@ -37,9 +38,17 @@ eval: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/holdout.jsonl --out evals/results/holdout.json
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/blind.jsonl --out evals/results/blind.json --report-only
+	@echo
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --regressions
 
 eval-bugs: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/seeded_bugs.py
+
+export-feedback: $(VPY)
+	cd api && $(VPY) -m copilot.cli export-feedback
+
+check-config: $(VPY)
+	cd api && $(VPY) -m copilot.cli check-config
 
 test: $(VPY)
 	cd api && $(VPY) -m pytest -q

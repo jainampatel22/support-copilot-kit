@@ -4,7 +4,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     COPILOT_DB=/data/copilot.db \
-    COPILOT_FIXTURES=/app/fixtures
+    COPILOT_CUSTOMER=ledgerly
 
 WORKDIR /app
 COPY api/requirements.txt api/requirements.txt
@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r api/requirements.txt
 
 COPY api/copilot api/copilot
 COPY evals evals
+COPY config config
 COPY fixtures fixtures
 
 RUN useradd --system --uid 10001 copilot && mkdir -p /data && chown copilot /data

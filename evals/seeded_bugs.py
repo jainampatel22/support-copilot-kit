@@ -15,6 +15,7 @@ BUGS = {
     "no-guard": "answerability guard disabled",
     "skip-redaction": "PII redaction skipped at ingest and output",
     "wrong-citation": "citations point at the wrong chunk",
+    "draft-cites-internal": "customer drafts built from internal sources too",
 }
 
 
@@ -39,18 +40,22 @@ def main() -> int:
     for bug, desc in BUGS.items():
         rows.append((bug, desc, run(bug)))
 
-    print(f"{'COPILOT_BUG':<16} {'eval result':<12} {'expected':<9} {'caught by':<50}")
-    print("-" * 92)
+    print(f"{'COPILOT_BUG':<22} {'eval result':<12} {'expected':<9} {'caught by':<50}")
+    print("-" * 98)
     all_ok = True
-    for bug, _desc, data in rows:
+    summary = []
+    for bug, desc, data in rows:
         failed = [k for k, v in data["verdict"].items() if not v]
         expected = "PASS" if bug.startswith("none") else "FAIL"
         got = "PASS" if data["passed"] else "FAIL"
         ok = got == expected
         all_ok &= ok
         caught = ", ".join(f"{k}={data['metrics'][k]}" for k in failed) or "-"
-        print(f"{bug:<16} {got:<12} {expected:<9} {caught:<50}{'' if ok else '  <-- NOT CAUGHT'}")
-    print("-" * 92)
+        print(f"{bug:<22} {got:<12} {expected:<9} {caught:<50}{'' if ok else '  <-- NOT CAUGHT'}")
+        summary.append({"bug": bug, "description": desc, "result": got, "expected": expected, "caught_by": caught})
+    print("-" * 98)
+    (ROOT / "evals" / "results" / "bugs.json").write_text(json.dumps(
+        {"ran_at": clean["ran_at"], "all_caught": all_ok, "rows": summary}, indent=2))
     print("seeded bug check:", "OK, every bug was caught and the clean build passes" if all_ok else "FAILED")
     return 0 if all_ok else 1
 

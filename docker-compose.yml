@@ -7,11 +7,12 @@ services:
     env_file: .env
     environment:
       COPILOT_DB: /data/copilot.db
-      COPILOT_FIXTURES: /sources
+      COPILOT_CUSTOMER: ${COPILOT_CUSTOMER:-ledgerly}
       COPILOT_CORS_ORIGINS: http://localhost:3301
     volumes:
-      - copilot-data:/data           # SQLite index, traces, audit log
-      - ./fixtures:/sources:ro        # swap for the customer's exported docs and tickets
+      - copilot-data:/data             # SQLite index, traces, feedback, audit log
+      - ./config:/app/config:ro        # one YAML per customer, validated at startup
+      - ./fixtures:/app/fixtures:ro    # swap for the customer's exported docs and tickets
     ports:
       - "127.0.0.1:8301:8301"
     restart: unless-stopped

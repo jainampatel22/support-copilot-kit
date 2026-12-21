@@ -283,12 +283,69 @@ def run(golden_path: Path, out_path: Path | None, verbose: bool, report_only: bo
     return 0 if exit_ok else 1
 
 
+# ------------------------------------------------------------ regression set
+REGRESSIONS_FILE = ROOT / "evals" / "regressions.jsonl"
+
+
+def load_regressions() -> list[dict]:
+    """Answers agents marked wrong: the committed file (exported with
+    `make export-feedback`) plus anything new in the local database."""
+    items = [json.loads(line) for line in REGRESSIONS_FILE.read_text().splitlines() if line.strip()] \
+        if REGRESSIONS_FILE.exists() else []
+    db = config.db_path()
+    if db.exists():
+        conn = store.connect(db)
+        for fb in store.list_feedback(conn, "wrong", limit=1000):
+            items.append({"id": fb["feedback_id"], "question": fb["question"], "wrong_answer": fb["answer"],
+                          "correct_source": fb["correct_source"], "note": fb["note"], "from": "local db"})
+        conn.close()
+    seen: set[str] = set()
+    unique = []
+    for it in items:
+        key = it["question"].strip().lower()
+        if key not in seen:
+            seen.add(key)
+            unique.append(it)
+    return unique
+
+
+def run_regressions(out_path: Path) -> int:
+    """Report only: an open regression is a to-do, not a broken build."""
+    items = load_regressions()
+    copilot = Copilot(store.connect(":memory:"))
+    copilot.reindex()
+    rows = []
+    for it in items:
+        res = copilot.ask(it["question"])
+        cited = [c["doc_id"] for c in res["citations"]]
+        if it.get("correct_source"):
+            fixed = res["decision"] == "answered" and it["correct_source"] in cited
+            rule = f"cite {it['correct_source']}"
+        else:
+            fixed = res["answer"].strip() != it["wrong_answer"].strip()
+            rule = "do not repeat the wrong answer"
+        rows.append({"id": it["id"], "question": it["question"], "rule": rule, "fixed": fixed,
+                     "decision": res["decision"], "answer": res["answer"], "cited": cited})
+    fixed_n = sum(1 for r in rows if r["fixed"])
+    print(f"regression set (answers agents marked wrong): {len(rows)} questions, {fixed_n} fixed, "
+          f"{len(rows) - fixed_n} still open")
+    for r in rows:
+        print(f"  {'fixed' if r['fixed'] else 'OPEN ':<6} {r['rule']:<40} | {r['question'][:70]}")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps({"ran_at": time.strftime("%Y-%m-%d %H:%M:%S"), "customer": customer.current().name,
+                                    "total": len(rows), "fixed": fixed_n, "rows": rows}, indent=2))
+    return 0
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--golden", default=str(ROOT / "evals" / "golden.jsonl"))
     ap.add_argument("--out", default=None, help="write JSON results here")
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--report-only", action="store_true", help="exit 1 only on safety metrics (used for the blind set)")
+    ap.add_argument("--regressions", action="store_true", help="re-run answers agents marked wrong")
     args = ap.parse_args()
+    if args.regressions:
+        sys.exit(run_regressions(Path(args.out) if args.out else ROOT / "evals" / "results" / "regressions.json"))
     default_out = ROOT / "evals" / "results" / (f"bug-{os.getenv('COPILOT_BUG')}.json" if os.getenv("COPILOT_BUG") else "latest.json")
     sys.exit(run(Path(args.golden), Path(args.out) if args.out else default_out, args.verbose, args.report_only))

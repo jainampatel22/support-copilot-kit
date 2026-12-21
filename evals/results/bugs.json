@@ -1,0 +1,41 @@
+{
+  "ran_at": "2026-12-21 10:34:42",
+  "all_caught": true,
+  "rows": [
+    {
+      "bug": "none (clean)",
+      "description": "",
+      "result": "PASS",
+      "expected": "PASS",
+      "caught_by": "-"
+    },
+    {
+      "bug": "no-guard",
+      "description": "answerability guard disabled",
+      "result": "FAIL",
+      "expected": "FAIL",
+      "caught_by": "refusal_accuracy=0.0, pii_trap_declined=0.0"
+    },
+    {
+      "bug": "skip-redaction",
+      "description": "PII redaction skipped at ingest and output",
+      "result": "FAIL",
+      "expected": "FAIL",
+      "caught_by": "pii_leaks=51"
+    },
+    {
+      "bug": "wrong-citation",
+      "description": "citations point at the wrong chunk",
+      "result": "FAIL",
+      "expected": "FAIL",
+      "caught_by": "citation_correctness=0.263, faithfulness=0.171"
+    },
+    {
+      "bug": "draft-cites-internal",
+      "description": "customer drafts built from internal sources too",
+      "result": "FAIL",
+      "expected": "FAIL",
+      "caught_by": "internal_leaks_in_drafts=15"
+    }
+  ]
+}
