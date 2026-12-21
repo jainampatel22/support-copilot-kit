@@ -24,6 +24,7 @@ class IndexedChunk:
     url: str
     source_type: str
     updated: str
+    visibility: str
     toks: list[str]
     tf: Counter
     vec: list[float]
@@ -53,6 +54,7 @@ class Hit:
             "source_type": c.source_type,
             "url": c.url,
             "updated": c.updated,
+            "visibility": c.visibility,
             "text": c.text,
             "bm25": round(self.bm25, 3),
             "bm25_rank": self.bm25_rank,
@@ -66,8 +68,8 @@ class HybridIndex:
     def __init__(self, conn: sqlite3.Connection, k1: float = 1.4, b: float = 0.75):
         self.k1, self.b = k1, b
         rows = conn.execute(
-            """SELECT c.chunk_id, c.doc_id, c.section, c.text, c.embedding, d.title, d.url, d.source_type, d.updated
-               FROM chunks c JOIN documents d USING(doc_id) ORDER BY c.doc_id, c.ord"""
+            """SELECT c.chunk_id, c.doc_id, c.section, c.text, c.embedding, d.title, d.url, d.source_type, d.updated,
+                      d.visibility FROM chunks c JOIN documents d USING(doc_id) ORDER BY c.doc_id, c.ord"""
         ).fetchall()
         self.chunks: list[IndexedChunk] = []
         for r in rows:
@@ -76,7 +78,7 @@ class HybridIndex:
             self.chunks.append(
                 IndexedChunk(
                     r["chunk_id"], r["doc_id"], r["title"], r["section"], r["text"], r["url"],
-                    r["source_type"], r["updated"] or "", toks, Counter(toks),
+                    r["source_type"], r["updated"] or "", r["visibility"], toks, Counter(toks),
                     unpack(r["embedding"]) if r["embedding"] else [],
                 )
             )
@@ -102,10 +104,13 @@ class HybridIndex:
             score += self.idf(t) * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * dl / self.avgdl))
         return score
 
-    def search(self, query: str, k: int = 5, source_types: list[str] | None = None) -> list[Hit]:
+    def search(self, query: str, k: int = 5, source_types: list[str] | None = None,
+               public_only: bool = False) -> list[Hit]:
+        """public_only: search only what may be quoted to a customer."""
         query = expand(query)
         q_toks = tokens(query)
-        pool = [c for c in self.chunks if not source_types or c.source_type in source_types]
+        pool = [c for c in self.chunks if (not source_types or c.source_type in source_types)
+                and (not public_only or c.visibility == "public")]
         if not pool:
             return []
         bm = {c.chunk_id: self.bm25(q_toks, c) for c in pool}

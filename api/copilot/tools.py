@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SourceType = Literal["help_centre", "release_notes", "guide", "ticket"]
+SourceType = Literal["help_centre", "release_notes", "guide", "ticket", "runbook"]
 
 
 class SearchKnowledgeIn(BaseModel):
@@ -87,7 +87,7 @@ TOOLS: list[ToolSpec] = [
              risk="read", input_schema=CheckAnswerabilityIn.model_json_schema(), output_schema=CheckAnswerabilityOut.model_json_schema()),
     ToolSpec(name="compose_answer", description="Write a cited answer from the evidence only.",
              risk="read", input_schema=ComposeAnswerIn.model_json_schema(), output_schema=ComposeAnswerOut.model_json_schema()),
-    ToolSpec(name="create_draft_reply", description="Prepare a customer reply for an agent to review. Never sends.",
+    ToolSpec(name="create_draft_reply", description="Prepare a customer reply for an agent to review. Quotes public sources only. Never sends.",
              risk="needs_human", input_schema=CreateDraftIn.model_json_schema(), output_schema=CreateDraftOut.model_json_schema()),
     ToolSpec(name="escalate_to_tier2", description="Hand the question to tier 2 with the trace attached. Agent confirms.",
              risk="needs_human", input_schema=EscalateIn.model_json_schema()),

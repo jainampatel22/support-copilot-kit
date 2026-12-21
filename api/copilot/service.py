@@ -8,10 +8,12 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import config, freshness, guard, store
+import json
+
+from . import config, customer, freshness, guard, store
 from .compose import Composition, check_faithfulness, compose_extractive, compose_openai
-from .connectors import default_connectors
-from .ingest import IngestStats, ingest
+from .connectors import build_connectors
+from .ingest import IngestStats, ingest, source_status
 from .redact import redact
 from .retrieval import Hit, HybridIndex, passage
 from .tools import (
@@ -23,16 +25,31 @@ from .tools import (
     SearchKnowledgeOut,
 )
 
-ESCALATE_TEXT = (
-    "I don't know. The help centre, release notes and past tickets do not cover this well enough to answer safely. "
-    "Escalate to tier 2."
-)
+def escalate_text() -> str:
+    cfg = customer.current()
+    return (f"I don't know. The {cfg.product_name} sources do not cover this well enough to answer safely. "
+            f"Escalate to {cfg.escalation.target}.")
+
+
+INTERNAL_ONLY_REASON = "only internal sources cover this; a customer draft may quote public sources only"
+
+
+def internal_only_text() -> str:
+    return ("Only internal sources answer this, so I did not write a customer draft. Read the internal evidence, "
+            f"reply in your own words if policy allows, or escalate to {customer.current().escalation.target}.")
 
 
 DECLINE_PII_TEXT = (
     "I can't share a customer's contact or payment details. Personal data is redacted before indexing. "
     "Open the original ticket in the helpdesk if you are allowed to see it."
 )
+
+
+def _summarise_hits(hs: list[Hit]) -> dict:
+    return SearchKnowledgeOut(hits=[
+        SearchHit(chunk_id=h.chunk.chunk_id, title=h.chunk.title, section=h.chunk.section,
+                  source_type=h.chunk.source_type, bm25=round(h.bm25, 3), vector=round(h.vector, 3),
+                  fused=round(h.fused, 4)) for h in hs]).model_dump()
 
 
 @dataclass
@@ -64,7 +81,10 @@ class Copilot:
     # ---------------------------------------------------------------- ingest
     def reindex(self, connectors: list | None = None, actor: str = "system") -> IngestStats:
         with self._lock:
-            stats = ingest(self.conn, connectors or default_connectors(config.fixtures_dir()))
+            if connectors is None:
+                stats = ingest(self.conn, build_connectors(customer.current()), prune_unknown=True)
+            else:
+                stats = ingest(self.conn, connectors)
             self.index = HybridIndex(self.conn)
         store.audit(self.conn, actor, "reindex", None, stats.as_dict())
         return stats
@@ -78,25 +98,37 @@ class Copilot:
         query = red.text
         index = self.index
 
+        # A draft goes to a customer, so it may only quote public sources.
+        # The agent still sees what the internal sources say, clearly labelled.
+        customer_facing = mode == "draft"
         args = SearchKnowledgeIn(query=query, k=k, source_types=source_types)  # validates input
         hits: list[Hit] = tracer.call(
             "search_knowledge", args.model_dump(),
             lambda: index.search(args.query, args.k, args.source_types),
-            lambda hs: SearchKnowledgeOut(hits=[
-                SearchHit(chunk_id=h.chunk.chunk_id, title=h.chunk.title, section=h.chunk.section,
-                          source_type=h.chunk.source_type, bm25=round(h.bm25, 3), vector=round(h.vector, 3),
-                          fused=round(h.fused, 4)) for h in hs]).model_dump(),
+            _summarise_hits,
         )
+        evidence = hits
+        if customer_facing and not config.bug("draft-cites-internal"):
+            evidence = tracer.call(
+                "search_knowledge", args.model_dump() | {"public_only": True},
+                lambda: index.search(args.query, args.k, args.source_types, public_only=True),
+                _summarise_hits,
+            )
+        internal_seen = [h for h in hits if h.chunk.visibility == "internal"] if customer_facing else []
 
         decision = tracer.call(
-            "check_answerability", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in hits[:guard.EVIDENCE_K]]},
-            lambda: guard.check(index, query, hits),
+            "check_answerability", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in evidence[:guard.EVIDENCE_K]]},
+            lambda: guard.check(index, query, evidence),
             lambda d: CheckAnswerabilityOut(answerable=d.answerable, coverage=d.coverage, top_bm25=d.top_bm25,
                                             confidence=d.confidence, reasons=d.reasons).model_dump(),
         )
 
+        if customer_facing and not decision.answerable and not decision.pii_request and internal_seen:
+            if guard.check(index, query, hits).answerable:
+                decision.reasons.append(INTERNAL_ONLY_REASON)
+
         # Older or less official passages that disagree with a newer source are set aside.
-        comp_hits, conflicts = freshness.resolve(query, hits)
+        comp_hits, conflicts = freshness.resolve(query, evidence)
         comp: Composition | None = None
         if decision.answerable:
             comp = tracer.call(
@@ -116,8 +148,10 @@ class Copilot:
             outcome = "answered"
         elif decision.pii_request:
             answer_text, outcome = DECLINE_PII_TEXT, "declined"
+        elif INTERNAL_ONLY_REASON in decision.reasons:
+            answer_text, outcome = internal_only_text(), "escalate"
         else:
-            answer_text, outcome = ESCALATE_TEXT, "escalate"
+            answer_text, outcome = escalate_text(), "escalate"
         citations = []
         if answered and comp:
             for n, h in enumerate(comp.citations, start=1):
@@ -148,6 +182,10 @@ class Copilot:
             "confidence_label": decision.label if answered else "low",
             "draft": draft,
             "freshness_notes": [c.note() for c in conflicts] if answered else [],
+            "audience": "customer" if customer_facing else "agent",
+            # Shown to the agent only, never put in the draft.
+            "internal_evidence": [h.as_dict() | {"text": redact(h.chunk.text).text} for h in internal_seen],
+            "index_status": self.index_status(),
             "trace": {
                 "conflicts": [c.as_dict() for c in conflicts],
                 "query": question if not red.total else query,
@@ -236,14 +274,47 @@ class Copilot:
                      "guard_reasons": trace["payload"]["trace"]["guard"]["reasons"]})
         return {"escalation_id": esc_id, "trace_id": trace_id, "status": "queued_for_tier2"}
 
+    # ---------------------------------------------------------------- feedback
+    def feedback(self, trace_id: str, verdict: str, agent_name: str, correct_source: str | None = None,
+                 note: str = "") -> dict:
+        """An agent marks an answer helpful or wrong. Wrong answers become a
+        regression set that make eval re-runs (see evals/run_eval.py)."""
+        trace = store.get_trace(self.conn, trace_id)
+        if not trace:
+            raise KeyError(trace_id)
+        if correct_source:
+            correct_source = correct_source.split("#")[0]  # a chunk id points at its document
+            if not self.conn.execute("SELECT 1 FROM documents WHERE doc_id = ?", (correct_source,)).fetchone():
+                raise ValueError(f"unknown source {correct_source}")
+        payload = trace["payload"]
+        row = {
+            "feedback_id": store.new_id("fb"), "trace_id": trace_id, "created_at": time.time(), "agent": agent_name,
+            "verdict": verdict, "question": trace["query"], "answer": payload["answer"],
+            "cited": json.dumps([c["doc_id"] for c in payload["citations"]]),
+            "correct_source": correct_source if verdict == "wrong" else None, "note": redact(note).text,
+        }
+        self.conn.execute(f"INSERT INTO feedback ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
+                          tuple(row.values()))
+        self.conn.commit()
+        store.audit(self.conn, agent_name, f"feedback_{verdict}", trace_id,
+                    {"correct_source": row["correct_source"], "note": row["note"]})
+        return {**row, "cited": json.loads(row["cited"])}
+
+    def index_status(self) -> dict:
+        bad = [r for r in source_status(self.conn) if r["status"] != "ok"]
+        return {"status": "incomplete" if bad else "ok",
+                "sources": [{"source": r["source"], "status": r["status"], "errors": r["errors"][:3]} for r in bad]}
+
     # ---------------------------------------------------------------- reads
+    def source_runs(self) -> list[dict]:
+        return source_status(self.conn)
+
     def sources(self) -> list[dict]:
         rows = self.conn.execute(
             """SELECT d.doc_id, d.source, d.source_type, d.title, d.url, d.updated, d.indexed_at, d.redactions,
-                      COUNT(c.chunk_id) AS chunks
+                      d.visibility, COUNT(c.chunk_id) AS chunks
                FROM documents d LEFT JOIN chunks c USING(doc_id) GROUP BY d.doc_id ORDER BY d.source_type, d.title"""
         ).fetchall()
-        import json
         return [{**dict(r), "redactions": json.loads(r["redactions"])} for r in rows]
 
     def chunk(self, chunk_id: str) -> dict | None:
@@ -251,4 +322,5 @@ class Copilot:
         if not c:
             return None
         return {"chunk_id": c.chunk_id, "doc_id": c.doc_id, "title": c.title, "section": c.section,
-                "source_type": c.source_type, "url": c.url, "updated": c.updated, "text": c.text}
+                "source_type": c.source_type, "url": c.url, "updated": c.updated, "visibility": c.visibility,
+                "text": c.text}

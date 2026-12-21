@@ -10,11 +10,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from . import config, store
+from . import config, customer, store
 from .service import Copilot
 from .tools import TOOLS, SourceType
 
-app = FastAPI(title="support-copilot-kit", version="0.1.0")
+# Fail at startup, not on the first question, if the customer config is wrong.
+CUSTOMER = customer.current()
+
+app = FastAPI(title="support-copilot-kit", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("COPILOT_CORS_ORIGINS", "http://localhost:3301").split(",")],
@@ -47,6 +50,14 @@ class ReviewIn(BaseModel):
     final_text: str | None = Field(default=None, max_length=8000)
 
 
+class FeedbackIn(BaseModel):
+    trace_id: str
+    verdict: Literal["helpful", "wrong"]
+    agent_name: str = Field(min_length=1, max_length=80)
+    correct_source: str | None = Field(default=None, max_length=200)
+    note: str = Field(default="", max_length=2000)
+
+
 class EscalateIn(BaseModel):
     trace_id: str
     agent_name: str = Field(min_length=1, max_length=80)
@@ -63,6 +74,8 @@ def health() -> dict:
         "documents": len({ch.doc_id for ch in c.index.chunks}),
         "chunks": len(c.index.chunks),
         "embedder": c.index.embedder.name,
+        "customer": customer.current().public_summary(),
+        "index_status": c.index_status(),
     }
 
 
@@ -87,6 +100,27 @@ def chunk(chunk_id: str) -> dict:
 @app.get("/api/sources")
 def sources() -> list[dict]:
     return copilot().sources()
+
+
+@app.get("/api/sources/status")
+def source_runs() -> list[dict]:
+    """Last ingest result per source: ok, incomplete (some items failed) or error."""
+    return copilot().source_runs()
+
+
+@app.post("/api/feedback")
+def feedback(body: FeedbackIn) -> dict:
+    try:
+        return copilot().feedback(body.trace_id, body.verdict, body.agent_name, body.correct_source, body.note)
+    except KeyError:
+        raise HTTPException(404, "trace not found")
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+
+
+@app.get("/api/feedback")
+def feedback_list() -> dict:
+    return store.feedback_summary(copilot().conn)
 
 
 @app.post("/api/reindex")
@@ -150,11 +184,12 @@ def trace(trace_id: str) -> dict:
 def eval_latest() -> dict:
     results = config.REPO_ROOT / "evals" / "results"
     out: dict = {}
-    for name in ("latest", "holdout", "bug-no-guard", "bug-skip-redaction", "bug-wrong-citation"):
+    for name in ("latest", "holdout", "blind", "blind-baseline", "regressions", "bugs"):
         p = results / f"{name}.json"
         if p.exists():
             data = json.loads(p.read_text())
-            data.pop("rows", None) if name != "latest" else None
+            if name not in ("latest", "blind", "regressions"):
+                data.pop("rows", None)
             out[name] = data
     if not out:
         raise HTTPException(404, "no eval results yet, run make eval")
