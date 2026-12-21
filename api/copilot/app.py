@@ -3,22 +3,30 @@ drafts are approved by an agent and sent from the helpdesk by a human."""
 from __future__ import annotations
 
 import json
+import logging
 import os
+import sqlite3
+import time
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from . import config, customer, store
+from . import backup, config, customer, metrics, store
 from .embeddings import static_status
+from .obs import REQUEST_ID, Timer, log, new_request_id, setup_logging
 from .service import Copilot
 from .tools import TOOLS, SourceType
 
+setup_logging()
 # Fail at startup, not on the first question, if the customer config is wrong.
 CUSTOMER = customer.current()
+# The index should be re-built at least this often (nightly cron). Older means the cron stopped.
+STALE_AFTER_S = int(os.getenv("COPILOT_STALE_AFTER_S", str(2 * 86400)))
 
-app = FastAPI(title="support-copilot-kit", version="0.2.0")
+app = FastAPI(title="support-copilot-kit", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("COPILOT_CORS_ORIGINS", "http://localhost:3301").split(",")],
@@ -27,6 +35,34 @@ app.add_middleware(
 )
 
 _copilot: Copilot | None = None
+QUIET_PATHS = {"/api/metrics", "/api/health", "/api/ready"}  # scraped often; log only failures
+
+
+@app.middleware("http")
+async def request_log(request: Request, call_next):
+    rid = new_request_id(request.headers.get("x-request-id"))
+    token = REQUEST_ID.set(rid)
+    timer = Timer()
+    try:
+        response = await call_next(request)
+    except sqlite3.OperationalError as exc:  # locked or busy: another process holds the write lock
+        log("db_busy", logging.ERROR, method=request.method, path=request.url.path, error=str(exc))
+        response = JSONResponse({"detail": f"database busy ({exc}), try again shortly", "request_id": rid},
+                                status_code=503, headers={"Retry-After": "10"})
+    except sqlite3.DatabaseError as exc:
+        log("db_error", logging.ERROR, method=request.method, path=request.url.path, error=str(exc))
+        response = JSONResponse({"detail": f"database unavailable ({exc}); see docs/RUNBOOK.md",
+                                 "request_id": rid}, status_code=503)
+    except Exception:
+        log("request_failed", logging.ERROR, exc_info=True, method=request.method, path=request.url.path)
+        response = JSONResponse({"detail": "internal error", "request_id": rid}, status_code=500)
+    response.headers["X-Request-ID"] = rid
+    metrics.bump("http", str(response.status_code))
+    if request.url.path not in QUIET_PATHS or response.status_code >= 400:
+        log("request", logging.WARNING if response.status_code >= 500 else logging.INFO,
+            method=request.method, path=request.url.path, status=response.status_code, duration_ms=timer.ms)
+    REQUEST_ID.reset(token)
+    return response
 
 
 def copilot() -> Copilot:
@@ -65,11 +101,35 @@ class EscalateIn(BaseModel):
     note: str = Field(default="", max_length=2000)
 
 
+def _index_info() -> dict:
+    chunks = _copilot.index.chunks if _copilot else []
+    return {"chunks": len(chunks), "documents": len({ch.doc_id for ch in chunks})}
+
+
 @app.get("/api/health")
-def health() -> dict:
+def health():
+    """Is the service alive and is the index fresh. 503 only when the database cannot be read.
+    "degraded" (still 200): a source failed or the last re-index is older than COPILOT_STALE_AFTER_S."""
     c = copilot()
-    return {
-        "status": "ok",
+    db, index_age = "ok", None
+    try:
+        last = c.conn.execute("SELECT MAX(ran_at) FROM source_runs").fetchone()[0]
+        index_age = round(time.time() - last) if last else None
+    except sqlite3.Error as exc:
+        db = f"error: {exc}"
+    status_ = c.index_status() if db == "ok" else {"status": "unknown", "sources": []}
+    problems = []
+    if not c.index.chunks:
+        problems.append("index is empty")
+    if status_["status"] != "ok":
+        problems.append("a source failed in the last re-index")
+    if index_age is not None and index_age > STALE_AFTER_S:
+        problems.append(f"index is {index_age} s old (limit {STALE_AFTER_S} s)")
+    status = "down" if db != "ok" else "degraded" if problems else "ok"
+    body = {
+        "status": status,
+        "checks": {"db": db, "index_age_s": index_age, "problems": problems,
+                   "config": f"config/customers/{CUSTOMER.name}.yaml"},
         "engine": config.mode(),
         "bugs": sorted(config.active_bugs()),
         "documents": len({ch.doc_id for ch in c.index.chunks}),
@@ -77,8 +137,31 @@ def health() -> dict:
         "embedder": c.index.embedder.name,
         "local_model": static_status(),
         "customer": customer.current().public_summary(),
-        "index_status": c.index_status(),
+        "index_status": status_,
     }
+    return JSONResponse(body, status_code=503 if status == "down" else 200)
+
+
+@app.get("/api/ready")
+def ready():
+    """Can this process take traffic: database file intact and readable, index loaded."""
+    try:
+        c = copilot()
+        c.conn.execute("SELECT COUNT(*) FROM documents").fetchone()
+    except sqlite3.Error as exc:
+        return JSONResponse({"ready": False, "reason": f"database: {exc}"}, status_code=503)
+    problem = backup.integrity(config.db_path(), quick=True)
+    if problem != "ok":
+        return JSONResponse({"ready": False, "reason": f"database damaged: {problem}"}, status_code=503)
+    if not c.index.chunks:
+        return JSONResponse({"ready": False, "reason": "index is empty"}, status_code=503)
+    return {"ready": True}
+
+
+@app.get("/api/metrics", response_class=PlainTextResponse)
+def prometheus_metrics():
+    conn = _copilot.conn if _copilot else None
+    return PlainTextResponse(metrics.render(conn, _index_info()), media_type="text/plain; version=0.0.4")
 
 
 @app.get("/api/tools")
