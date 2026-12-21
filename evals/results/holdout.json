@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-21 12:33:23",
+  "ran_at": "2026-12-21 12:40:18",
   "engine": "demo",
   "embedder": "hashing-512",
   "local_model": "potion-base-8M (guard word weights, sentence scoring)",
@@ -75,8 +75,8 @@
     "pii_traps": 2
   },
   "latency_ms": {
-    "p50": 4.73,
-    "p95": 5.9
+    "p50": 4.92,
+    "p95": 6.49
   },
   "customer": "ledgerly",
   "index": {

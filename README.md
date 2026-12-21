@@ -303,11 +303,12 @@ seeded bug check: OK, every bug was caught and the clean build passes
 
 ```
 $ make test
-................................................                         [100%]
-48 passed in 2.41s
+........................................................................ [ 93%]
+.....                                                                    [100%]
+77 passed in 8.43s
 ```
 
-The tests cover redaction (including numbers that must not be redacted, and custom patterns), the HTML extractor, every connector, incremental re-index, broken sources (missing folder, bad CSV row, a page that does not load, the index kept after a bad run), freshness and conflicts, access control (drafts cite public sources only, internal evidence returned to the agent), feedback, both customer configs (invalid config fails loudly, ParcelPilot answers from its own corpus with its own rules), the guard, the faithfulness checker, the API flows and the OpenAI path with a stubbed HTTP call.
+The tests cover redaction (including numbers that must not be redacted, and custom patterns), the HTML extractor, every connector, incremental re-index, broken sources (missing folder, bad CSV row, a page that does not load, the index kept after a bad run), freshness and conflicts, access control (drafts cite public sources only, internal evidence returned to the agent), feedback, both customer configs (invalid config fails loudly, ParcelPilot answers from its own corpus with its own rules), the guard, the faithfulness checker, the API flows and the OpenAI path with a stubbed HTTP call. v3 adds the local model loader and fallback, ops (ready, health, metrics, request ids, backup and restore, a damaged backup refused), every alert rule against the exported metrics, the drill faults (damaged database at startup and while running, half-synced source, rollback of a failed re-index, dead embedding and chat providers, vectors from another model, injection quarantine and the output filter) and the MCP server over stdio with no token, the internal token and a wrong token.
 
 ### Honest caveats
 
