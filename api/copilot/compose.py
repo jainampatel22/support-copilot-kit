@@ -21,6 +21,7 @@ from .text import INTENT_TERMS, sentences, strip_citations, tokens
 
 MAX_SENTENCES = 3
 MAX_SOURCES = 3
+SEMANTIC_WEIGHT = 1.0  # set on the dev sets; 1.0 to 1.5 scored the same, 2.5 started to pick worse sentences
 # Official docs beat one customer's ticket when both say the same thing.
 SOURCE_PRIOR = {"help_centre": 0.0, "guide": 0.0, "release_notes": -0.02, "ticket": -0.15}
 PRONOUN_START = re.compile(r"^(It|This|They|These|That)\b")
@@ -58,6 +59,9 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
     sources += _siblings(index, query, hits[0], sources)
 
     quantitative = bool(QUANT_Q.search(query))
+    # With the local model, meaning counts too: "cap" finds "up to 5,000 rows".
+    model = index.word_model
+    q_vec = model.vector(query) if model else None
     raw: list[tuple[float, int, int, str]] = []
     for rank, hit in enumerate(sources):
         section_toks = set(tokens(f"{hit.chunk.title} {hit.chunk.section}"))
@@ -71,6 +75,8 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
             # Chunk relevance from retrieval keeps a strong sentence in a weak passage from winning.
             relevance = hit.bm25 / top_bm if top_bm else 0.0
             score = direct + 0.3 * context + 0.35 * relevance + prior
+            if q_vec is not None:
+                score += SEMANTIC_WEIGHT * float(q_vec @ model.vector(f"{hit.chunk.section}. {sent}"))
             if quantitative:
                 score += 0.3 if HAS_NUMBER.search(sent) else -0.1
             raw.append((score, rank, pos, sent))
