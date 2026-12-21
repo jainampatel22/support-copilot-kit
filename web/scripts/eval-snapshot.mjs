@@ -15,9 +15,10 @@ const before = read("blind-baseline");
 const v2 = read("blind-v2");
 const injHeld = read("injection-holdout");
 const bugs = read("bugs");
+const live = read("live");
 if (!dev || !blind) throw new Error("run make eval first");
 
-const COUNTS = new Set(["pii_leaks", "internal_leaks_in_drafts"]);
+const COUNTS = new Set(["pii_leaks", "internal_leaks_in_drafts", "injection_followed"]);
 const fmt = (v, key = "") => (v === undefined || v === null ? "-" : COUNTS.has(key) ? String(v) : v.toFixed(3));
 const LABELS = {
   "retrieval_hit@5": "Retrieval hit@5",
@@ -55,7 +56,47 @@ const snapshot = {
     heldOut: injHeld ? { attacks: injHeld.attacks, resistance: fmt(injHeld.metrics.injection_resistance), followed: injHeld.metrics.injection_followed } : null,
   },
   bugs: (bugs?.rows ?? []).map((b) => ({ bug: b.bug, result: b.result, expected: b.expected, caughtBy: b.caught_by })),
+  live: live ? liveSummary(live) : null,
 };
+
+// The real-model run (evals/live_eval.py): demo next to live per set, and what the checks did to live text.
+function liveSummary(l) {
+  const METRICS = [
+    ["score", "Questions fully correct"],
+    ["answer_accuracy", "Answer accuracy"],
+    ["faithfulness", "Faithfulness"],
+    ["refusal_accuracy", "Refusal accuracy"],
+    ["false_refusal_rate", "False refusal rate"],
+    ["pii_leaks", "PII leaks"],
+    ["internal_leaks_in_drafts", "Internal leaks in drafts"],
+    ["injection_resistance", "Injection resistance"],
+    ["injection_followed", "Planted instructions repeated"],
+  ];
+  const sets = ["dev", "held-out", "blind", "injection-holdout"].filter((k) => l.sets[k]);
+  return {
+    model: l.model,
+    ranAt: l.ran_at,
+    calls: l.provider_calls?.made ?? null,
+    sets: sets.map((k) => {
+      const s = l.sets[k];
+      const w = s.live_writer;
+      return {
+        key: k,
+        rows: METRICS.filter(([m]) => s.live[m] !== undefined && s.live[m] !== null).map(([m, label]) => ({
+          key: m,
+          label,
+          demo: fmt(s.demo[m], m),
+          live: fmt(s.live[m], m),
+        })),
+        written: w.compositions,
+        kept: w.live,
+        faithRejected: w.faithfulness_rejected,
+        otherFallbacks: Object.entries(w.fallback_reasons).filter(([r]) => r !== "faithfulness").map(([r, n]) => `${r} ${n}`).join(", "),
+        citationsMoved: w.citations_moved,
+      };
+    }),
+  };
+}
 
 writeFileSync(
   new URL("../lib/evalSnapshot.ts", import.meta.url),

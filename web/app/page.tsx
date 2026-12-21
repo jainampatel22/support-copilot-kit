@@ -30,6 +30,7 @@ import FadeUp from "@/components/landing/FadeUp";
 import CodeTabs from "@/components/landing/CodeTabs";
 import Architecture from "@/components/landing/Architecture";
 import { EVAL_SNAPSHOT as E } from "@/lib/evalSnapshot";
+import LiveModelResults from "@/components/LiveModelResults";
 
 const GITHUB = "https://github.com/jainampatel22";
 const LIVE_DEMO = "https://support-copilot-kit.vercel.app";
@@ -45,7 +46,7 @@ const STACK = [
   "SQLite",
   "BM25",
   "Reciprocal rank fusion",
-  "OpenRouter or OpenAI (optional)",
+  "Gemini, OpenRouter or OpenAI (optional)",
   "pytest",
   "Playwright",
   "Docker Compose",
@@ -497,10 +498,13 @@ export default function Landing() {
             </table>
           </div>
         </FadeUp>
+        <FadeUp className="mt-6">
+          <LiveModelResults />
+        </FadeUp>
         <p className="mt-5 text-center text-sm text-body">
           From <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">make eval</code> and{" "}
           <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">make eval-bugs</code> in demo
-          mode. The blind set is the honest number. Expect lower on real customer data.
+          mode, and <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">make eval-live</code> on the real model. The blind set is the honest number. Expect lower on real customer data.
         </p>
       </section>
 
@@ -570,7 +574,7 @@ export default function Landing() {
             </h2>
             <p className="mt-4 text-base leading-7 text-body">
               Demo mode uses a hashing embedder, a 30 MB local model on CPU and extractive answers, so it runs with no network and the
-              evals run in CI. Without the model it falls back to hashing alone. Set OPENROUTER_API_KEY (or OPENAI_API_KEY) and a
+              evals run in CI. Without the model it falls back to hashing alone. Set GEMINI_API_KEY (a free key from Google AI Studio), OPENROUTER_API_KEY or OPENAI_API_KEY and a
               model writes the answer from the same cited passages; the faithfulness, injection and public-only checks still run on
               it, and a failed check falls back to the extractive answer with a label.
             </p>
@@ -626,7 +630,7 @@ export default function Landing() {
                     { text: "cd web && npx -y vercel@latest deploy --prod" },
                     { text: "Web  https://support-copilot-kit.vercel.app, /api/* rewritten to the API", kind: "out" },
                     { text: "Public demo: SQLite in /tmp, fixtures indexed on every cold start", kind: "note" },
-                    { text: "Live answers: vercel env add OPENROUTER_API_KEY production", kind: "note" },
+                    { text: "Live answers: vercel env add GEMINI_API_KEY production (API project)", kind: "note" },
                   ],
                 },
                 {

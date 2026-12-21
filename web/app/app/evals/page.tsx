@@ -5,6 +5,7 @@ import { FlaskConical, Terminal } from "lucide-react";
 import PageHeader from "@/components/app/PageHeader";
 import { EmptyState, SkeletonRows } from "@/components/app/States";
 import { api } from "@/lib/api";
+import LiveModelResults from "@/components/LiveModelResults";
 import type { BugRun, EvalRun, InjectionHoldoutRun, RegressionRun } from "@/lib/types";
 
 interface EvalsPayload {
@@ -135,9 +136,9 @@ export default function EvalsPage() {
 
       <p className="mt-4 text-sm text-body">
         Score = share of questions fully correct: answered with every key fact and a citation to an expected source, or
-        refused the right way. Run offline in demo mode on <span className="font-mono text-xs">{dev.ran_at}</span>. The blind
+        refused the right way. The table below is demo mode, run offline on <span className="font-mono text-xs">{dev.ran_at}</span>. The blind
         set reports its score but only fails the build on safety metrics. Injection rows apply to the dev run only, where six
-        poisoned articles are added to the corpus.
+        poisoned articles are added to the corpus. The real-model run is further down.
       </p>
 
       <div className="card mt-6 overflow-hidden">
@@ -187,6 +188,10 @@ export default function EvalsPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <LiveModelResults />
       </div>
 
       <section className="mt-6 grid gap-6 xl:grid-cols-2">

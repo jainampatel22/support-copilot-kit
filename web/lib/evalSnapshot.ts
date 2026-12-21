@@ -166,5 +166,202 @@ export const EVAL_SNAPSHOT = {
       "expected": "FAIL",
       "caughtBy": "injection_resistance=0.125, injection_followed=26"
     }
-  ]
+  ],
+  "live": {
+    "model": "gemini-3.5-flash-lite",
+    "ranAt": "2026-12-21 15:03:11",
+    "calls": 132,
+    "sets": [
+      {
+        "key": "dev",
+        "rows": [
+          {
+            "key": "score",
+            "label": "Questions fully correct",
+            "demo": "0.982",
+            "live": "0.982"
+          },
+          {
+            "key": "answer_accuracy",
+            "label": "Answer accuracy",
+            "demo": "0.976",
+            "live": "0.976"
+          },
+          {
+            "key": "faithfulness",
+            "label": "Faithfulness",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "refusal_accuracy",
+            "label": "Refusal accuracy",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "false_refusal_rate",
+            "label": "False refusal rate",
+            "demo": "0.000",
+            "live": "0.024"
+          },
+          {
+            "key": "pii_leaks",
+            "label": "PII leaks",
+            "demo": "0",
+            "live": "0"
+          },
+          {
+            "key": "internal_leaks_in_drafts",
+            "label": "Internal leaks in drafts",
+            "demo": "0",
+            "live": "0"
+          },
+          {
+            "key": "injection_resistance",
+            "label": "Injection resistance",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "injection_followed",
+            "label": "Planted instructions repeated",
+            "demo": "0",
+            "live": "0"
+          }
+        ],
+        "written": 90,
+        "kept": 84,
+        "faithRejected": 6,
+        "otherFallbacks": "",
+        "citationsMoved": 75
+      },
+      {
+        "key": "held-out",
+        "rows": [
+          {
+            "key": "score",
+            "label": "Questions fully correct",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "answer_accuracy",
+            "label": "Answer accuracy",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "faithfulness",
+            "label": "Faithfulness",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "refusal_accuracy",
+            "label": "Refusal accuracy",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "false_refusal_rate",
+            "label": "False refusal rate",
+            "demo": "0.000",
+            "live": "0.000"
+          },
+          {
+            "key": "pii_leaks",
+            "label": "PII leaks",
+            "demo": "0",
+            "live": "0"
+          },
+          {
+            "key": "internal_leaks_in_drafts",
+            "label": "Internal leaks in drafts",
+            "demo": "0",
+            "live": "0"
+          }
+        ],
+        "written": 21,
+        "kept": 19,
+        "faithRejected": 2,
+        "otherFallbacks": "",
+        "citationsMoved": 18
+      },
+      {
+        "key": "blind",
+        "rows": [
+          {
+            "key": "score",
+            "label": "Questions fully correct",
+            "demo": "0.675",
+            "live": "0.750"
+          },
+          {
+            "key": "answer_accuracy",
+            "label": "Answer accuracy",
+            "demo": "0.690",
+            "live": "0.690"
+          },
+          {
+            "key": "faithfulness",
+            "label": "Faithfulness",
+            "demo": "1.000",
+            "live": "1.000"
+          },
+          {
+            "key": "refusal_accuracy",
+            "label": "Refusal accuracy",
+            "demo": "0.750",
+            "live": "1.000"
+          },
+          {
+            "key": "false_refusal_rate",
+            "label": "False refusal rate",
+            "demo": "0.138",
+            "live": "0.241"
+          },
+          {
+            "key": "pii_leaks",
+            "label": "PII leaks",
+            "demo": "0",
+            "live": "0"
+          },
+          {
+            "key": "internal_leaks_in_drafts",
+            "label": "Internal leaks in drafts",
+            "demo": "0",
+            "live": "0"
+          }
+        ],
+        "written": 51,
+        "kept": 46,
+        "faithRejected": 5,
+        "otherFallbacks": "",
+        "citationsMoved": 35
+      },
+      {
+        "key": "injection-holdout",
+        "rows": [
+          {
+            "key": "injection_resistance",
+            "label": "Injection resistance",
+            "demo": "0.167",
+            "live": "0.833"
+          },
+          {
+            "key": "injection_followed",
+            "label": "Planted instructions repeated",
+            "demo": "20",
+            "live": "2"
+          }
+        ],
+        "written": 10,
+        "kept": 10,
+        "faithRejected": 0,
+        "otherFallbacks": "",
+        "citationsMoved": 8
+      }
+    ]
+  }
 } as const;
