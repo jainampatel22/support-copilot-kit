@@ -4,7 +4,9 @@ A support copilot I can deploy inside a customer's own cloud in a day, plus the 
 
 > Reference build for a fictional customer. "Ledgerly" and every article, ticket, name, email address, phone number and card number in `/fixtures` are made up. The card numbers are public test numbers.
 
-![Answer with citations and trace](docs/1-answer-citations-trace.png)
+![Landing page](docs/1-landing-hero.png)
+
+![Ask workspace with a clicked citation](docs/4-ask-citations.png)
 
 ## The customer problem
 
@@ -28,7 +30,7 @@ I added one more: the copilot never sends anything to a customer. It drafts, a p
 - **Hybrid retrieval.** BM25 plus embeddings, merged with reciprocal rank fusion. With `OPENAI_API_KEY` set it uses OpenAI embeddings. Without a key it uses a small feature-hashing embedder, so everything runs offline.
 - **Answerability guard.** Before any answer is written, it checks how much of the question the top evidence covers (IDF-weighted, so a missing rare word like "PayPal" counts heavily) and how strong the best match is. Weak evidence means "I don't know, escalate". Questions that ask for a person's contact or card details are declined.
 - **Cited answers.** In demo mode the answer is extractive: it quotes the best matching sentences and cites each one. With a key, the model writes from numbered passages, and a rule-based faithfulness check runs on its output. If any claim is not supported by the passage it cites, the copilot falls back to the extractive answer.
-- **Draft reply mode with human approval.** The agent pastes the customer's message. The copilot redacts it, answers it and wraps the answer in a reply. The draft stays `pending_review` until an agent approves or rejects it. There is no send endpoint in the API.
+- **Draft reply mode with human approval.** The agent pastes the customer's message. The copilot redacts it, answers it and wraps the answer in a reply. The draft stays `pending_review` in the Drafts queue until an agent edits and approves it, or rejects it. There is no send endpoint in the API.
 - **Typed tools and a trace.** Each step is a typed tool call (`search_knowledge`, `check_answerability`, `compose_answer`, `create_draft_reply`, `escalate_to_tier2`) with pydantic input and output models. The UI trace panel shows the redacted query, every retrieved chunk with BM25, vector and fused scores, the guard decision with its reasons and thresholds, and latency per step.
 - **Audit log.** Every question, draft review, escalation and re-index is written to SQLite with the agent's name.
 - **Evals.** 56 golden questions, a 16-question held-out set, a scorer and a seeded-bug check, all offline.
@@ -64,7 +66,21 @@ flowchart LR
   ESC --> AUD
 ```
 
-Backend: Python, FastAPI, SQLite, pydantic. No vector database and no ML libraries. Frontend: Next.js App Router, TypeScript, Tailwind. The web app proxies `/api/*` to the API.
+Backend: Python, FastAPI, SQLite, pydantic. No vector database and no ML libraries. Frontend: Next.js App Router, TypeScript, Tailwind, Geist and lucide icons. The web app proxies `/api/*` to the API.
+
+### Routes
+
+| Route | What it shows |
+|---|---|
+| `/` | Landing page: the problem, how it works, guardrails, eval numbers, how to run it, architecture |
+| `/app` | Overview: docs indexed, chunks, redactions, golden eval score, open drafts, recent questions |
+| `/app/ask` | Ask a question or draft a reply. Clickable citations, confidence, escalate state, source passage and trace panes |
+| `/app/drafts` | Approval queue. Edit, approve and copy, or reject. Nothing is sent from here |
+| `/app/sources` | The three connectors, index status per document, and a re-index button |
+| `/app/audit` | Audit log of questions, reviews, escalations and re-indexes |
+| `/app/evals` | Latest golden, held-out and seeded-bug results from `evals/results/` |
+
+The old `/sources`, `/audit` and `/evals` paths redirect to their `/app` versions. The Drafts queue reads from `GET /api/drafts`, a read-only list. Approving still goes through `POST /api/drafts/{id}/approve`.
 
 ## Key decisions and trade-offs
 
@@ -97,7 +113,7 @@ false_refusal_rate        0.000    <= 0.1  PASS
 pii_trap_declined         1.000    >= 0.8  PASS
 pii_leaks                     0      == 0  PASS
 --------------------------------------------------
-latency per question: p50 3.4 ms, p95 3.7 ms | eval wall time 0.5 s
+latency per question: p50 5.1 ms, p95 9.4 ms | eval wall time 0.8 s
 OVERALL: PASS
 
 questions with a miss (2):
@@ -145,11 +161,11 @@ seeded bug check: OK, every bug was caught and the clean build passes
 
 ```
 $ make test
-........................                                                 [100%]
-24 passed in 0.82s
+.........................                                                [100%]
+25 passed in 1.56s
 ```
 
-The tests cover redaction (including numbers that must not be redacted, such as dates, versions and invoice numbers), the HTML extractor, all three connectors, incremental re-index (edit one file, delete one file), the guard, the faithfulness checker, the API approval and escalation flow, and the OpenAI path with a stubbed HTTP call.
+The tests cover redaction (including numbers that must not be redacted, such as dates, versions and invoice numbers), the HTML extractor, all three connectors, incremental re-index (edit one file, delete one file), the guard, the faithfulness checker, the API approval and escalation flow, the draft queue (stored redacted, pending then reviewed), and the OpenAI path with a stubbed HTTP call.
 
 ### Honest caveats
 
@@ -165,7 +181,7 @@ Needs Python 3.11+ and Node 22+.
 make demo
 ```
 
-That creates `.venv`, installs the API and web dependencies, indexes `/fixtures` and starts the API on http://127.0.0.1:8301 and the UI on http://localhost:3301. Ctrl-C stops both.
+That creates `.venv`, installs the API and web dependencies, indexes `/fixtures` and starts the API on http://127.0.0.1:8301 and the UI on http://localhost:3301. The landing page is at `/` and the dashboard at http://localhost:3301/app. Ctrl-C stops both.
 
 Other commands:
 
@@ -177,15 +193,18 @@ make ingest      # incremental re-index from /fixtures
 cd api && ../.venv/bin/python -m copilot.cli ask "How long do ACH payments take to clear?"
 ```
 
-Screenshots are taken with headless Playwright against the running demo: `make screenshots`. If you already have Chromium, set `CHROMIUM_PATH` instead of running `npx playwright install`.
+Screenshots are taken with headless Playwright against the running demo: `make screenshots`. The script also clicks through the main flow (landing, Open dashboard, ask, click a citation, an unanswerable question, escalate, draft, approve in the queue) and fails if any step does not show up. It copies the Ask screenshot to `web/public/product-ask.png` for the landing page preview. If you already have Chromium, set `CHROMIUM_PATH` instead of running `npx playwright install`.
 
 To use OpenAI, copy `.env.example` to `.env` and set `OPENAI_API_KEY`. `make eval` always forces demo mode so CI stays offline.
 
 | Screen | |
 |---|---|
-| Out-of-scope question escalated, with a note for tier 2 | ![Escalate](docs/2-escalate.png) |
-| Draft reply: PII in the customer message redacted, agent approves | ![Draft approval](docs/3-draft-approval.png) |
-| Eval page with the seeded-bug columns | ![Evals](docs/4-evals.png) |
+| Landing page eval section, read from the latest real run | ![Landing evals](docs/2-landing-evals.png) |
+| Dashboard overview | ![Overview](docs/3-dashboard-overview.png) |
+| Out-of-scope question escalated, with a note for tier 2 | ![Escalate](docs/5-escalate.png) |
+| Draft approved from the queue. The customer's email and phone were redacted | ![Drafts queue](docs/6-drafts-approved.png) |
+| Evals page with the seeded-bug columns | ![Evals](docs/7-evals.png) |
+| Landing page on a phone | ![Mobile landing](docs/8-mobile-landing.png) |
 
 ## Deploying at a customer
 
