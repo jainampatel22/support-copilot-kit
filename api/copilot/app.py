@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from . import backup, config, customer, metrics, store
+from . import backup, config, customer, llm, metrics, store
 from .embeddings import static_status
 from .obs import REQUEST_ID, Timer, log, new_request_id, setup_logging
 from .breaker import CHAT
@@ -51,10 +51,19 @@ _copilot: Copilot | None = None
 QUIET_PATHS = {"/api/metrics", "/api/health", "/api/ready"}  # scraped often; log only failures
 
 
+def client_ip(request: Request) -> str:
+    """The visitor, for the model-call rate limit. Vercel and nginx put the real client first in these headers."""
+    for header in ("x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"):
+        if value := request.headers.get(header, "").split(",")[0].strip():
+            return value
+    return request.client.host if request.client else "unknown"
+
+
 @app.middleware("http")
 async def request_log(request: Request, call_next):
     rid = new_request_id(request.headers.get("x-request-id"))
     token = REQUEST_ID.set(rid)
+    ip_token = llm.CLIENT_IP.set(client_ip(request))
     timer = Timer()
     try:
         response = await call_next(request)
@@ -75,6 +84,7 @@ async def request_log(request: Request, call_next):
         log("request", logging.WARNING if response.status_code >= 500 else logging.INFO,
             method=request.method, path=request.url.path, status=response.status_code, duration_ms=timer.ms)
     REQUEST_ID.reset(token)
+    llm.CLIENT_IP.reset(ip_token)
     return response
 
 
@@ -149,7 +159,7 @@ def health():
         problems.append(f"keyword search only: {vector_status()}")
     if CHAT.status():
         problems.append(f"extractive answers only: {CHAT.status()}")
-    if c.index.stale_vectors and config.mode() == "openai":
+    if c.index.stale_vectors and config.embed_mode() == "openai":
         problems.append(f"{c.index.stale_vectors} chunks have vectors from another model; re-index to refresh them")
     status = "down" if db != "ok" else "degraded" if problems else "ok"
     body = {
@@ -157,6 +167,8 @@ def health():
         "checks": {"db": db, "index_age_s": index_age, "problems": problems,
                    "config": f"config/customers/{CUSTOMER.name}.yaml"},
         "engine": config.mode(),
+        "llm": llm.info(),
+        "llm_mode": llm.llm_mode(),
         "bugs": sorted(config.active_bugs()),
         "documents": len({ch.doc_id for ch in c.index.chunks}),
         "chunks": len(c.index.chunks),

@@ -9,6 +9,16 @@ os.environ["COPILOT_MODE"] = "demo"
 os.environ.pop("COPILOT_BUG", None)
 
 
+@pytest.fixture(autouse=True)
+def fresh_call_budget():
+    """The model-call budget is per process; every test starts with an unused one."""
+    from copilot import llm
+
+    llm.BUDGET.reset()
+    yield
+    llm.BUDGET.reset()
+
+
 @pytest.fixture()
 def copilot():
     from copilot import store
