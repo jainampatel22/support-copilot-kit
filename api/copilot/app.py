@@ -1,5 +1,10 @@
 """HTTP API for the support copilot. There is no send endpoint on purpose:
-drafts are approved by an agent and sent from the helpdesk by a human."""
+drafts are approved by an agent and sent from the helpdesk by a human.
+
+On Vercel (VERCEL is set) the filesystem is read-only except /tmp and instances
+are short-lived: the database goes to /tmp and each new instance indexes the
+fixtures at startup, so health and the first question are ready on a cold start.
+Indexing never calls a chat model."""
 from __future__ import annotations
 
 import hmac
@@ -26,6 +31,7 @@ from .tools import TOOLS, SourceType
 setup_logging()
 # Fail at startup, not on the first question, if the customer config is wrong.
 CUSTOMER = customer.current()
+PUBLIC_DEMO = config.on_vercel()  # data resets when an instance restarts; the dashboard says so
 # The index should be re-built at least this often (nightly cron). Older means the cron stopped.
 STALE_AFTER_S = int(os.getenv("COPILOT_STALE_AFTER_S", str(2 * 86400)))
 
@@ -169,6 +175,7 @@ def health():
         "engine": config.mode(),
         "llm": llm.info(),
         "llm_mode": llm.llm_mode(),
+        "public_demo": PUBLIC_DEMO,
         "bugs": sorted(config.active_bugs()),
         "documents": len({ch.doc_id for ch in c.index.chunks}),
         "chunks": len(c.index.chunks),
@@ -370,3 +377,10 @@ def eval_latest() -> dict:
     if not out:
         raise HTTPException(404, "no eval results yet, run make eval")
     return out
+
+
+if PUBLIC_DEMO:  # a fresh instance has an empty /tmp: index the fixtures now, not on the first request
+    try:
+        copilot()
+    except Exception:
+        log("startup_index_failed", logging.ERROR, exc_info=True)

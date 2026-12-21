@@ -19,11 +19,18 @@ def bug(name: str) -> bool:
     return name in active_bugs()
 
 
+def on_vercel() -> bool:
+    """Public demo on Vercel: read-only filesystem except /tmp, short-lived instances."""
+    return bool(os.getenv("VERCEL"))
+
+
 def db_path() -> Path:
-    """One SQLite file per customer, so two customers never share an index."""
+    """One SQLite file per customer, so two customers never share an index. On Vercel only /tmp
+    is writable, so the database lives there and is rebuilt from the fixtures on every cold start."""
     from .customer import current
 
-    return Path(os.getenv("COPILOT_DB", REPO_ROOT / "data" / f"{current().name}.db"))
+    base = Path("/tmp/support-copilot-kit") if on_vercel() else REPO_ROOT / "data"
+    return Path(os.getenv("COPILOT_DB", base / f"{current().name}.db"))
 
 
 def glossary_path() -> Path | None:
