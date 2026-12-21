@@ -10,7 +10,14 @@ def test_redacts_emails_phones_and_cards():
     assert "@harborbakery" not in r.text
     assert "555-0142" not in r.text and "555-0187" not in r.text
     assert "4242" not in r.text and "4444" not in r.text
-    assert r.counts == {"email": 1, "phone": 2, "card": 2}
+    assert r.counts == {"email": 1, "phone": 2, "card": 2, "account_id": 0}
+
+
+def test_custom_pattern_from_customer_config():
+    r = redact("Workspace LDG-204117 hit the limit.")
+    assert r.text == "Workspace [ACCOUNT_ID] hit the limit."
+    assert r.counts["account_id"] == 1
+    assert find_pii("see LDG-204117") == ["LDG-204117"]
 
 
 def test_keeps_numbers_that_are_not_pii():

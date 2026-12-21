@@ -12,15 +12,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import config
+from . import config, customer
 from .retrieval import Hit, HybridIndex
 from .glossary import matched
 from .text import INTENT_TERMS, tokens
 
-MIN_COVERAGE = 0.60
 INTENT_WEIGHT = 0.2
-MIN_TOP_BM25 = 4.0
 EVIDENCE_K = 3
+# min_coverage and min_top_bm25 come from the customer config (guard section).
 
 
 _PII_FIELD = r"(e-?mail(?: address)?|phone(?: number)?|mobile(?: number)?|cell(?: number)?|card(?: number| details)?|contact (?:details|info)|home address)"
@@ -112,16 +111,17 @@ def check(index: HybridIndex, query: str, hits: list[Hit]) -> GuardDecision:
     top_bm25 = max((h.bm25 for h in evidence), default=0.0)
     confidence = round(0.7 * coverage + 0.3 * min(1.0, top_bm25 / 12.0), 2)
 
+    limits = customer.current().guard
     reasons: list[str] = []
     pii_request = asks_for_personal_data(query)
     if pii_request:
         reasons.append("question asks for a person's contact or payment details")
     if not q_terms:
         reasons.append("question has no searchable terms")
-    if coverage < MIN_COVERAGE:
-        reasons.append(f"evidence covers {coverage:.0%} of the question terms (need {MIN_COVERAGE:.0%})")
-    if top_bm25 < MIN_TOP_BM25:
-        reasons.append(f"best keyword score {top_bm25:.1f} is below {MIN_TOP_BM25}")
+    if coverage < limits.min_coverage:
+        reasons.append(f"evidence covers {coverage:.0%} of the question terms (need {limits.min_coverage:.0%})")
+    if top_bm25 < limits.min_top_bm25:
+        reasons.append(f"best keyword score {top_bm25:.1f} is below {limits.min_top_bm25}")
     answerable = not reasons
 
     decision = GuardDecision(
@@ -133,7 +133,7 @@ def check(index: HybridIndex, query: str, hits: list[Hit]) -> GuardDecision:
         covered_terms=covered,
         missing_terms=missing,
         reasons=reasons or ["evidence covers the question"],
-        thresholds={"min_coverage": MIN_COVERAGE, "min_top_bm25": MIN_TOP_BM25, "evidence_k": EVIDENCE_K},
+        thresholds={"min_coverage": limits.min_coverage, "min_top_bm25": limits.min_top_bm25, "evidence_k": EVIDENCE_K},
         pii_request=pii_request,
     )
     if config.bug("no-guard") and not answerable:

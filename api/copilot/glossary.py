@@ -22,7 +22,8 @@ def _load(path: str) -> tuple[tuple[str, ...], ...]:
 
 
 def groups() -> tuple[tuple[str, ...], ...]:
-    return _load(str(config.glossary_path()))
+    path = config.glossary_path()
+    return _load(str(path)) if path else ()
 
 
 def _contains(q_toks: list[str], phrase: str) -> bool:

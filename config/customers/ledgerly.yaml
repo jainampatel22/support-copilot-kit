@@ -1,0 +1,41 @@
+# Ledgerly: fictional invoicing SaaS. Reference build, no real customer data.
+name: ledgerly
+product_name: Ledgerly
+workspace_label: Ledgerly support
+glossary: fixtures/glossary.json
+
+sources:
+  - name: help-centre
+    kind: markdown
+    path: fixtures/help-centre
+    source_type: help_centre
+    visibility: public
+  - name: docs-site
+    kind: sitemap
+    path: fixtures/docs-site/sitemap.xml
+    local_root: fixtures/docs-site   # offline mirror; drop this line to crawl over HTTP
+    visibility: public
+  - name: tickets
+    kind: tickets_csv
+    path: fixtures/tickets.csv
+    visibility: internal             # past tickets name other customers
+  - name: internal-notes
+    kind: markdown
+    path: fixtures/internal-notes
+    source_type: runbook
+    url_prefix: internal/
+    visibility: internal
+
+redaction:
+  allow_email_domains: [ledgerly.test]
+  custom_patterns:
+    - name: account_id
+      pattern: '\bLDG-\d{6}\b'
+      placeholder: '[ACCOUNT_ID]'
+
+guard:
+  min_coverage: 0.6
+  min_top_bm25: 4.0
+
+escalation:
+  target: tier 2 (billing and integrations)

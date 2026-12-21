@@ -7,7 +7,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-KNOWN_BUGS = {"no-guard", "skip-redaction", "wrong-citation"}
+KNOWN_BUGS = {"no-guard", "skip-redaction", "wrong-citation", "draft-cites-internal"}
 
 
 def active_bugs() -> set[str]:
@@ -20,15 +20,17 @@ def bug(name: str) -> bool:
 
 
 def db_path() -> Path:
-    return Path(os.getenv("COPILOT_DB", REPO_ROOT / "data" / "copilot.db"))
+    """One SQLite file per customer, so two customers never share an index."""
+    from .customer import current
+
+    return Path(os.getenv("COPILOT_DB", REPO_ROOT / "data" / f"{current().name}.db"))
 
 
-def fixtures_dir() -> Path:
-    return Path(os.getenv("COPILOT_FIXTURES", REPO_ROOT / "fixtures"))
+def glossary_path() -> Path | None:
+    from .customer import current
 
-
-def glossary_path() -> Path:
-    return fixtures_dir() / "glossary.json"
+    cfg = current()
+    return cfg.resolve(cfg.glossary) if cfg.glossary else None
 
 
 def openai_key() -> str | None:

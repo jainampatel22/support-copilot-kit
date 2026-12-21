@@ -1,0 +1,4 @@
+ticket_id,status,created_at,resolved_at,category,subject,customer_message,resolution,requester_email,requester_phone
+P-201,resolved,2025-05-20,2025-05-21,labels,Void after a month,"Account PP-1042-7781 wants to void a label bought 30 days ago. Reach me at dana@shopfront.example.",Labels can only be voided within 28 days. Offered a goodwill credit instead.,dana@shopfront.example,+1 (503) 555-0110
+P-202,resolved,2025-05-28,2025-05-28,pickups,Pickup missed,Tracking 1Z999AA10123456784 was not collected today.,The booking was made at 15:10 so the pickup moved to the next business day.,ops@greenbox.example,
+P-203,open,2025-06-01,,labels,Label printer offline,Printer shows offline.,,lee@printco.example,

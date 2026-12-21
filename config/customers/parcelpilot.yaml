@@ -1,0 +1,41 @@
+# ParcelPilot: second fictional customer, a shipping label tool with a tiny corpus.
+# Exists to prove a new customer is a config file, not a code change.
+name: parcelpilot
+product_name: ParcelPilot
+workspace_label: ParcelPilot support
+glossary: fixtures/parcelpilot/glossary.json
+
+sources:
+  - name: help
+    kind: markdown
+    path: fixtures/parcelpilot/help
+    source_type: help_centre
+    url_prefix: kb/
+    visibility: public
+  - name: carrier-runbooks
+    kind: markdown
+    path: fixtures/parcelpilot/internal
+    source_type: runbook
+    url_prefix: internal/
+    visibility: internal
+  - name: tickets
+    kind: tickets_csv
+    path: fixtures/parcelpilot/tickets.csv
+    visibility: internal
+
+redaction:
+  allow_email_domains: [parcelpilot.test]
+  custom_patterns:
+    - name: account_id
+      pattern: '\bPP-\d{4}-\d{4}\b'
+      placeholder: '[ACCOUNT_ID]'
+    - name: tracking_number
+      pattern: '\b1Z[0-9A-Z]{16}\b'
+      placeholder: '[TRACKING]'
+
+guard:
+  min_coverage: 0.5
+  min_top_bm25: 3.0
+
+escalation:
+  target: the shipping ops on-call
