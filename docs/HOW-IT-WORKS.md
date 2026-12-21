@@ -31,7 +31,7 @@ Before that, `app.py` runs `PRAGMA quick_check` on the database file. If the fil
 
 ## 1. The browser
 
-`web/app/app/ask/page.tsx` posts `{question, mode, source_types, agent_name}` with `api()` from `web/lib/api.ts`. `web/next.config.ts` rewrites `/api/*` to `http://127.0.0.1:8301`, so the browser never talks to the API port directly. Types for the response are in `web/lib/types.ts`.
+`web/app/app/ask/page.tsx` posts `{question, mode, source_types, agent_name}` with `api()` from `web/lib/api.ts`. `web/next.config.ts` rewrites `/api/*` to `API_URL` (default `http://127.0.0.1:8301`, or `https://support-copilot-kit-api.vercel.app` on Vercel), so the browser never talks to the API host directly and there is no CORS. On the public demo `api()` also sends the tab's decision journal (section 10). Types for the response are in `web/lib/types.ts`.
 
 ## 2. The route
 
@@ -46,7 +46,7 @@ This is the whole pipeline. Each step is wrapped in `Tracer.call()`, which times
 3. **Draft mode: public only.** If the agent asked for a customer draft, a second search runs with `public_only=True`. Only those chunks can be quoted. Internal hits (tickets, runbooks) are kept aside as `internal_evidence` for the agent to read.
 4. **Guard.** `guard.check()` decides before any answer is written. It measures how much of the question the top chunks cover (IDF weighted, so a missing rare word like "PayPal" counts a lot), how strong the best BM25 score is, and whether the question asks for someone's email, phone or card (`asks_for_personal_data()`). Thresholds come from the customer YAML. A word the corpus never uses has the highest IDF, which is right for "PayPal" and wrong for "kick in". In v3, `guard.unseen_word_factor()` asks the local model (`embeddings.word_model()`, `potion-base-8M`) how common the word is in English and weights it from 0.2 to 1.0; words that look like names keep full weight. Without the model files every unseen word keeps full weight, as in v2. Not covered means "I don't know, escalate". If only internal sources cover a draft question, the reply says so (`internal_only_text()`) instead of quoting them.
 5. **Freshness.** `freshness.resolve()` looks at the retrieved passages for the same subject with different numbers ("300 requests per minute" vs "600 requests per minute"). It keeps the stronger one: an official source (help centre, guide, release note) beats a ticket, and a newer date beats an older one. Sentences that describe the past ("Previously", "At the time") are ignored. The losing passage is removed from what the composer sees, and `Conflict.note()` writes "Newer source overrides older ticket: ..." for the answer and the trace.
-6. **Compose.** `Copilot._compose()` calls `compose.compose_extractive()` in demo mode: score each sentence of the top passages (and other sections of the best document, `_siblings()`) against the question, pick up to three, cite each one. Each sentence's score adds its meaning similarity to the question from the local model (`SEMANTIC_WEIGHT`). Sentences that look like instructions to a model (`injection.looks_like_injection()`) are never picked. With `OPENAI_API_KEY` the model writes from numbered passages and `compose.py` checks every claim against its cited passage; if any claim fails, the model repeats instruction-like text, or the call fails (`breaker.CHAT`, same 60 s pause as embeddings), the extractive answer is used.
+6. **Compose.** `Copilot._compose()` calls `compose.compose_extractive()` in demo mode: score each sentence of the top passages (and other sections of the best document, `_siblings()`) against the question, pick up to three, cite each one. Each sentence's score adds its meaning similarity to the question from the local model (`SEMANTIC_WEIGHT`). Sentences that look like instructions to a model (`injection.looks_like_injection()`) are never picked. With a key (OpenRouter or OpenAI, section 9) `compose.compose_live()` has the model write from numbered passages and `_compose()` checks every claim against its cited passage; if any claim fails, the model repeats instruction-like text, a customer draft cites an internal passage, the cost guard says no, or the call fails (`breaker.CHAT`, same 60 s pause as embeddings), the extractive answer is used and `writer` says "fallback" with the reason.
 7. **Output redaction.** The answer and every citation text go through `redact()` again.
 8. **Draft.** In draft mode `_create_draft()` wraps the answer in a greeting and sign-off and stores it as `pending_review`. There is no send endpoint anywhere.
 9. **Save.** `store.save_trace()` writes the whole response to the `traces` table and `store.audit()` writes one line to the `audit` table. The JSON goes back to the browser.
@@ -88,6 +88,23 @@ The Helpful / Wrong buttons post to `POST /api/feedback`, which calls `Copilot.f
 
 The incident drill that shaped these is in `docs/POSTMORTEM-2026-12-drill.md`; the operator's view is `docs/RUNBOOK.md`.
 
+## 9. Live answers: OpenRouter or OpenAI, and the cost guard
+
+`api/copilot/llm.py` decides who writes the answer. `config.mode()` is `openrouter` when `OPENROUTER_API_KEY` is set, else `openai` with `OPENAI_API_KEY`, else `demo` (and `COPILOT_MODE=demo` forces demo). `llm.live_provider()` turns that into a `Provider` (base URL, key, model, headers). OpenRouter gets `HTTP-Referer` (`SITE_URL`) and `X-Title: support-copilot-kit`. Embeddings are separate: `config.embed_mode()` is `openai` only with an OpenAI key, so with OpenRouter alone search keeps the local embedders.
+
+`llm.chat()` is the one HTTP call (Chat Completions, `temperature 0`, `max_tokens` from `LIVE_MAX_TOKENS`, timeout `LIVE_TIMEOUT_S`). Before it, `BUDGET.take(CLIENT_IP)` applies the cost guard: a sliding window per visitor (`LIVE_RATE_LIMIT` per `LIVE_RATE_WINDOW_S`) and a daily cap per process (`LIVE_DAILY_CAP`). The visitor is the first address in `x-vercel-forwarded-for`, `x-forwarded-for` or `x-real-ip`, set per request by the middleware in `app.py`. A refusal raises `LiveUnavailable`, which does not pause the provider; a real failure does (`breaker.CHAT`).
+
+Order matters for cost: the guard (step 4) runs before any call, so an escalated or declined question never reaches the model (`writer: {"mode": "none"}`). Every answer carries `writer`: `{"mode": "demo"}`, `{"mode": "live", "model": ...}` or `{"mode": "fallback", "reason": ...}`. The Ask page shows it as a badge (`components/WriterBadge.tsx`), the trace as "Written by", and `/api/health` reports `llm_mode` ("demo" or "live: <model>"), which the sidebar shows. Tests: `api/tests/test_llm.py`, with a stubbed `urlopen`.
+
+## 10. The public demo on Vercel
+
+`server.py` at the repo root imports `copilot.app:app` for Vercel's FastAPI preset; `vercel.json`, `requirements.txt`, `.python-version` and `.vercelignore` describe the API project. `config.on_vercel()` (the `VERCEL` variable) moves the database to `/tmp/support-copilot-kit/` and makes `app.py` index the fixtures at import, so the first request finds a ready index. Health says `public_demo: true` and the dashboard shows the reset note (`components/app/PublicDemoNote.tsx`).
+
+Vercel may send one visitor's requests to different instances, each with its own `/tmp` database. Two pieces keep a visitor's story together:
+
+- **Ids from the browser.** For every write (`POST /api/ask`, `/api/feedback`, `/api/escalate`, `/api/drafts/{id}/approve|reject`) `web/lib/api.ts` makes an operation id and sends it as `X-Demo-Op`. While a request runs, `store.new_id()` derives trace, draft, feedback and escalation ids from it (`store.ids_from_op()`), so the same operation gives the same ids on any instance.
+- **The journal.** After a write succeeds, the browser adds `{id, method, path, body}` to a journal in `sessionStorage` (last 20, at most about 6 KB) and sends it base64 encoded as `X-Demo-Journal` with every request. The middleware in `app.py` calls `replay_journal()`: each entry this instance has not applied goes through the same pydantic body model and the same `Copilot` method as the real route (`_apply_journal_entry()`), with ids derived from its operation id and `live=False`, so a replay never spends a model call. Entries for other routes, malformed ids, bodies that fail validation and decisions that are no longer valid (an approved draft cannot be approved again) are skipped. One `demo_replay` audit line records how many were applied. Off unless `VERCEL` or `COPILOT_DEMO_JOURNAL=1` is set. Tests: `api/tests/test_demo_journal.py`, `api/tests/test_vercel.py`; the deployed flow is checked by `web/scripts/verify-live.mjs`.
+
 ## Where the data lives
 
 | Table | Written by | Holds |
@@ -95,7 +112,7 @@ The incident drill that shaped these is in `docs/POSTMORTEM-2026-12-drill.md`; t
 | `documents`, `chunks` | `ingest.ingest()` | redacted text, hash, date, source type, visibility, vectors and the model that made them, quarantined sentences |
 | `source_runs` | `ingest._source_run()` | last status and errors per source |
 | `traces` | `store.save_trace()` | full response of every question |
-| `drafts` | `Copilot._create_draft()`, `review_draft()` | draft text and review state |
+| `drafts` | `Copilot._create_draft()`, `review_draft()` | draft text and review state (ids derived from the browser's operation id on the public demo) |
 | `feedback` | `Copilot.feedback()` | helpful / wrong, correct source |
 | `audit` | `store.audit()` | who did what, when |
 

@@ -35,7 +35,7 @@ curl -s http://127.0.0.1/api/health
 API=http://127.0.0.1 WEB=http://127.0.0.1 bash deploy/smoke.sh
 ```
 
-In `copilot.env` set at least `COPILOT_CUSTOMER`, and either leave `OPENAI_API_KEY` empty (offline demo mode, nothing leaves the VM) or set it with `OPENAI_BASE_URL`. `install.sh` installs Python, Node 22 and nginx, creates the `copilot` user, builds a release (venv, local model, `npm ci`, standalone web build that calls `/api` on the same origin), installs the units, the nginx site and the cron file, switches the symlink, restarts, and waits for `/api/ready`.
+In `copilot.env` set at least `COPILOT_CUSTOMER`, and either leave `OPENAI_API_KEY` empty (offline demo mode, nothing leaves the VM) or set it with `OPENAI_BASE_URL`. `OPENROUTER_API_KEY` instead gives model-written answers with local embeddings; set a credit limit on that key. `install.sh` installs Python, Node 22 and nginx, creates the `copilot` user, builds a release (venv, local model, `npm ci`, standalone web build that calls `/api` on the same origin), installs the units, the nginx site and the cron file, switches the symlink, restarts, and waits for `/api/ready`.
 
 Locally, the same production processes run with one command (this is what I verified):
 
