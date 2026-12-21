@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { AlertTriangle, ArrowUpRight, Check, CornerDownLeft, FileText, Inbox, ShieldAlert, Sparkles } from "lucide-react";
 import AnswerText from "@/components/AnswerText";
+import { FeedbackBar, FreshnessNotes, IndexStatusBanner, InternalEvidence } from "@/components/AskExtras";
 import PassagePanel from "@/components/PassagePanel";
 import TracePanel from "@/components/TracePanel";
 import PageHeader from "@/components/app/PageHeader";
@@ -14,19 +15,21 @@ import type { AskResult, SourceType } from "@/lib/types";
 
 const EXAMPLES = [
   "How long do ACH payments take to clear?",
-  "Our webhook signature never matches. What is the usual cause?",
+  "A ticket from February says the Scale plan API limit is 300 requests per minute. Is that still right?",
+  "Can tier 2 refund an annual plan after the 30-day window?",
   "Can my clients pay invoices with PayPal?",
   "What is the email address of the customer who was charged twice?",
 ];
 
 const DRAFT_EXAMPLE =
-  "Hi, this is Sam (sam.okafor@brightlane.example, 212-555-0187). My client's invoice link says expired after two days. How long are the links supposed to work?";
+  "Hi, this is Sam (sam.okafor@brightlane.example). We are on the annual plan for workspace LDG-204117 and paid 6 weeks ago. Can we still get a refund on our annual plan?";
 
 const FILTERS: { value: SourceType; label: string }[] = [
   { value: "help_centre", label: "Help centre" },
   { value: "release_notes", label: "Release notes" },
   { value: "guide", label: "Docs guides" },
   { value: "ticket", label: "Past tickets" },
+  { value: "runbook", label: "Internal runbooks" },
 ];
 
 function ConfidenceBadge({ value, label }: { value: number; label: string }) {
@@ -45,7 +48,9 @@ function ConfidenceBadge({ value, label }: { value: number; label: string }) {
 }
 
 function AskWorkspace() {
-  const { agent, setAgent, refreshDrafts } = useApp();
+  const { agent, setAgent, refreshDrafts, health } = useApp();
+  const product = health?.customer.product_name ?? "the product";
+  const target = health?.customer.escalation_target ?? "tier 2";
   const params = useSearchParams();
   const [question, setQuestion] = useState(EXAMPLES[0]);
   const [mode, setMode] = useState<"answer" | "draft">("answer");
@@ -126,7 +131,7 @@ function AskWorkspace() {
         method: "POST",
         body: JSON.stringify({ trace_id: result.trace_id, agent_name: agent, note: escNote }),
       });
-      setEscStatus(`Queued for tier 2 as ${r.escalation_id}, with this trace attached.`);
+      setEscStatus(`Queued for ${target} as ${r.escalation_id}, with this trace attached.`);
     } catch (e) {
       setEscStatus(e instanceof Error ? e.message : String(e));
     }
@@ -138,7 +143,7 @@ function AskWorkspace() {
     <>
       <PageHeader
         title="Ask"
-        description="Ask about Ledgerly, or paste a customer message to draft a reply. Every sentence links to its source passage."
+        description={`Ask about ${product}, or paste a customer message to draft a reply. Every sentence links to its source passage and its date.`}
         action={
           <Link href="/app/drafts" className="btn-secondary btn-sm">
             <Inbox className="h-4 w-4" /> Drafts queue
@@ -190,7 +195,7 @@ function AskWorkspace() {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
               }}
               rows={mode === "draft" ? 4 : 3}
-              placeholder={mode === "answer" ? "Ask about Ledgerly" : "Paste the customer's message"}
+              placeholder={mode === "answer" ? `Ask about ${product}` : "Paste the customer's message"}
               className="field resize-y text-[15px] leading-6"
             />
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -239,6 +244,8 @@ function AskWorkspace() {
 
           {error && <div className="card border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
+          <IndexStatusBanner status={result?.index_status} />
+
           {loading && !result && (
             <div className="card space-y-3 p-5" aria-busy="true">
               <div className="skeleton h-4 w-1/3" />
@@ -252,7 +259,7 @@ function AskWorkspace() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-sm font-medium">
                   <Sparkles className="h-4 w-4 text-amber" strokeWidth={1.75} />
-                  {result.mode === "draft" ? "Grounded answer used in the draft" : "Answer"}
+                  {result.mode === "draft" ? "Grounded answer used in the draft (public sources only)" : "Answer"}
                 </h2>
                 <ConfidenceBadge value={result.confidence} label={result.confidence_label} />
               </div>
@@ -267,10 +274,17 @@ function AskWorkspace() {
                   }}
                 />
               </div>
-              <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
-                Every sentence is quoted from a cited passage. {result.citations.length} source
-                {result.citations.length === 1 ? "" : "s"}. Click a number to open it.
-              </p>
+              <FreshnessNotes notes={result.freshness_notes ?? []} />
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3 text-xs text-muted">
+                {result.citations.map((c) => (
+                  <span key={c.chunk_id} className="flex items-center gap-1.5">
+                    <span className="font-mono text-ink">[{c.n}]</span> {c.title}
+                    <span className="font-mono text-[10px]">Updated {c.updated || "unknown"}</span>
+                    {c.visibility === "internal" && <span className="text-red-700">· internal</span>}
+                  </span>
+                ))}
+              </div>
+              <FeedbackBar key={result.trace_id} result={result} agent={agent} />
             </div>
           )}
 
@@ -284,7 +298,11 @@ function AskWorkspace() {
                   ) : (
                     <AlertTriangle className="h-5 w-5 text-amber-ink" strokeWidth={1.75} />
                   )}
-                  {result.decision === "declined" ? "Declined: personal data" : "I don't know. Escalate."}
+                  {result.decision === "declined"
+                    ? "Declined: personal data"
+                    : result.trace.guard.reasons.some((r) => r.startsWith("only internal"))
+                      ? "Only internal sources answer this"
+                      : "I don't know. Escalate."}
                 </h2>
                 <ConfidenceBadge value={result.confidence} label="low" />
               </div>
@@ -303,12 +321,12 @@ function AskWorkspace() {
                     value={escNote}
                     onChange={(e) => setEscNote(e.target.value)}
                     rows={2}
-                    placeholder="Note for tier 2 (optional)"
+                    placeholder={`Note for ${target} (optional)`}
                     className="field"
                   />
                   <div className="flex flex-wrap items-center gap-3">
                     <button onClick={escalate} disabled={!!escStatus} className="btn-primary btn-sm">
-                      Escalate to tier 2
+                      Escalate to {target}
                     </button>
                     {escStatus && (
                       <span className="flex items-center gap-1.5 text-xs text-ink">
@@ -318,8 +336,11 @@ function AskWorkspace() {
                   </div>
                 </div>
               )}
+              {result.decision === "escalate" && <FeedbackBar key={result.trace_id} result={result} agent={agent} />}
             </div>
           )}
+
+          {result && result.mode === "draft" && <InternalEvidence items={result.internal_evidence ?? []} />}
 
           {result?.draft && (
             <div className="card p-5">
@@ -359,8 +380,10 @@ function AskWorkspace() {
             <div className="card p-5 text-sm">
               <p className="font-medium text-ink">How this copilot behaves</p>
               <ul className="mt-3 space-y-2 text-body">
-                <li>Answers only from the help centre, release notes, docs guides and resolved tickets, with a citation per sentence.</li>
+                <li>Answers only from the configured sources, with a citation and a source date per sentence.</li>
+                <li>When sources disagree, the newer official source wins and the answer says so.</li>
                 <li>Says &quot;I don&apos;t know, escalate&quot; when the evidence does not cover the question.</li>
+                <li>Draft replies quote public sources only. Internal notes and past tickets are shown to you, never to the customer.</li>
                 <li>Emails, phone numbers and card numbers are redacted before anything is indexed or logged.</li>
                 <li>Draft replies wait for an agent to approve. Nothing is sent automatically.</li>
               </ul>

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, FileCode2, FileSpreadsheet, FileText, Globe, RefreshCw } from "lucide-react";
+import { AlertOctagon, Check, FileCode2, FileSpreadsheet, FileText, Globe, Lock, RefreshCw } from "lucide-react";
 import PageHeader from "@/components/app/PageHeader";
 import { EmptyState, SkeletonRows } from "@/components/app/States";
 import { useApp } from "@/components/app/AppContext";
 import { api, formatTime, SOURCE_LABEL } from "@/lib/api";
-import type { SourceDoc } from "@/lib/types";
+import type { SourceDoc, SourceRun } from "@/lib/types";
+import { VisibilityBadge } from "@/components/SourceBadges";
 
 interface Stats {
   added: number;
@@ -16,41 +17,31 @@ interface Stats {
   chunks_written: number;
   reembedded: number;
   redactions: Record<string, number>;
+  sources: SourceRun[];
   seconds: number;
 }
 
-const CONNECTORS = [
-  {
-    key: "markdown",
-    name: "Markdown folder",
-    detail: "help-centre/*.md",
-    icon: FileText,
-    types: ["help_centre"],
-  },
-  {
-    key: "sitemap",
-    name: "Sitemap crawl",
-    detail: "docs-site/sitemap.xml, HTML pages",
-    icon: Globe,
-    types: ["release_notes", "guide"],
-  },
-  {
-    key: "csv",
-    name: "Ticket CSV export",
-    detail: "tickets.csv, resolved only, contact columns dropped",
-    icon: FileSpreadsheet,
-    types: ["ticket"],
-  },
-];
+const KIND_ICON: Record<string, typeof FileText> = { MarkdownFolder: FileText, Sitemap: Globe, TicketsCsv: FileSpreadsheet };
+const KIND_LABEL: Record<string, string> = {
+  MarkdownFolder: "Markdown folder",
+  Sitemap: "Sitemap crawl",
+  TicketsCsv: "Ticket CSV export",
+};
+const STATUS_PILL: Record<string, string> = { ok: "pill-ok", incomplete: "pill-warn", error: "pill-bad" };
 
 export default function SourcesPage() {
   const { agent } = useApp();
   const [docs, setDocs] = useState<SourceDoc[] | null>(null);
+  const [runs, setRuns] = useState<SourceRun[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<string>("all");
 
-  const load = () => api<SourceDoc[]>("/api/sources").then(setDocs).catch(() => setDocs([]));
+  const load = () =>
+    Promise.all([
+      api<SourceDoc[]>("/api/sources").then(setDocs).catch(() => setDocs([])),
+      api<SourceRun[]>("/api/sources/status").then(setRuns).catch(() => setRuns([])),
+    ]);
   useEffect(() => {
     load();
   }, []);
@@ -83,7 +74,7 @@ export default function SourcesPage() {
     <>
       <PageHeader
         title="Sources"
-        description="Three connectors feed one index. Personal data is redacted before anything is chunked, embedded or stored. Re-index only touches documents whose content hash changed."
+        description="Sources come from the customer config. Personal data is redacted before anything is chunked, embedded or stored. A broken source is reported here and never wipes what is already indexed."
         action={
           <button onClick={reindex} disabled={busy} className="btn-primary btn-sm">
             <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
@@ -93,9 +84,10 @@ export default function SourcesPage() {
       />
 
       {stats && (
-        <div className="card mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-sky/40 bg-sky-soft/60 px-5 py-3 text-sm text-ink">
+        <div className={`card mb-6 flex ${stats.sources.some((x) => x.status !== "ok") ? "!border-red-200 !bg-red-50/60" : ""} flex-wrap items-center gap-x-6 gap-y-2 border-sky/40 bg-sky-soft/60 px-5 py-3 text-sm text-ink`}>
           <span className="flex items-center gap-2 font-medium">
             <Check className="h-4 w-4 text-emerald-600" /> Incremental re-index in {stats.seconds}s
+            {stats.sources.some((x) => x.status !== "ok") && <span className="text-red-700">with source errors, see below</span>}
           </span>
           {(["added", "updated", "unchanged", "removed", "chunks_written"] as const).map((k) => (
             <span key={k} className="text-body">
@@ -105,50 +97,59 @@ export default function SourcesPage() {
         </div>
       )}
 
-      <section className="grid gap-4 md:grid-cols-3">
-        {CONNECTORS.map((c) => {
-          const agg = c.types.reduce(
-            (a, t) => ({
-              docs: a.docs + (counts[t]?.docs ?? 0),
-              chunks: a.chunks + (counts[t]?.chunks ?? 0),
-              red: a.red + (counts[t]?.redactions ?? 0),
-              last: Math.max(a.last, counts[t]?.last ?? 0),
-            }),
-            { docs: 0, chunks: 0, red: 0, last: 0 },
-          );
-          const Icon = c.icon;
-          return (
-            <div key={c.key} className="card p-5">
-              <div className="flex items-start justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-canvas ring-1 ring-line">
-                  <Icon className="h-4 w-4 text-ink" strokeWidth={1.75} />
-                </span>
-                {docs === null ? (
-                  <span className="skeleton h-5 w-16" />
-                ) : agg.docs ? (
-                  <span className="pill pill-ok">Indexed</span>
-                ) : (
-                  <span className="pill pill-neutral">Empty</span>
-                )}
-              </div>
-              <h2 className="mt-4 text-[15px] font-medium">{c.name}</h2>
-              <p className="mt-0.5 font-mono text-[11px] text-muted">{c.detail}</p>
-              <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
-                {[
-                  ["docs", agg.docs],
-                  ["chunks", agg.chunks],
-                  ["redacted", agg.red],
-                ].map(([k, v]) => (
-                  <div key={k as string}>
-                    <dt className="text-[11px] text-muted">{k}</dt>
-                    <dd className="font-mono text-lg text-ink">{docs === null ? "-" : v}</dd>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-testid="source-status">
+        {runs === null
+          ? [0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-48" />)
+          : runs.map((r) => {
+              const Icon = KIND_ICON[r.kind] ?? FileText;
+              const red = (docs ?? [])
+                .filter((d) => d.source === r.source)
+                .reduce((a, d) => a + Object.values(d.redactions).reduce((x, y) => x + y, 0), 0);
+              const chunks = (docs ?? []).filter((d) => d.source === r.source).reduce((a, d) => a + d.chunks, 0);
+              return (
+                <div key={r.source} className={`card p-5 ${r.status === "ok" ? "" : "border-red-200"}`}>
+                  <div className="flex items-start justify-between">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-canvas ring-1 ring-line">
+                      <Icon className="h-4 w-4 text-ink" strokeWidth={1.75} />
+                    </span>
+                    <span className={`pill ${STATUS_PILL[r.status]}`}>{r.status}</span>
                   </div>
-                ))}
-              </dl>
-              {agg.last > 0 && <p className="mt-3 text-[11px] text-muted">Last indexed {formatTime(agg.last)}</p>}
-            </div>
-          );
-        })}
+                  <h2 className="mt-4 flex items-center gap-2 text-[15px] font-medium">
+                    {r.source} <VisibilityBadge visibility={r.visibility} />
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {KIND_LABEL[r.kind] ?? r.kind} · {r.visibility === "internal" ? "agents only, never in drafts" : "may be quoted to customers"}
+                  </p>
+                  <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4 text-center">
+                    {[
+                      ["docs", r.docs_kept],
+                      ["chunks", chunks],
+                      ["redacted", red],
+                    ].map(([k, v]) => (
+                      <div key={k as string}>
+                        <dt className="text-[11px] text-muted">{k}</dt>
+                        <dd className="font-mono text-lg text-ink">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {r.errors.length > 0 && (
+                    <ul className="mt-3 space-y-1 rounded-xl bg-red-50 p-3 text-[11px] leading-4 text-red-800" data-testid="source-errors">
+                      {r.errors.slice(0, 4).map((e) => (
+                        <li key={e} className="flex gap-1.5">
+                          <AlertOctagon className="mt-0.5 h-3 w-3 shrink-0" /> {e}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-3 text-[11px] text-muted">Last run {formatTime(r.ran_at)}</p>
+                </div>
+              );
+            })}
+        {runs !== null && runs.length === 0 && (
+          <div className="card p-5 text-sm text-body md:col-span-2 xl:col-span-4">
+            <Lock className="mb-2 h-4 w-4 text-muted" /> No ingest has run yet. Click Re-index now.
+          </div>
+        )}
       </section>
 
       <section className="card mt-6 overflow-hidden">
@@ -179,6 +180,7 @@ export default function SourcesPage() {
                 <tr className="border-b border-line">
                   <th className="px-5 py-2.5 font-normal">Document</th>
                   <th className="px-5 py-2.5 font-normal">Type</th>
+                  <th className="px-5 py-2.5 font-normal">Visibility</th>
                   <th className="px-5 py-2.5 text-right font-normal">Chunks</th>
                   <th className="px-5 py-2.5 font-normal">Redactions</th>
                   <th className="px-5 py-2.5 font-normal">Source updated</th>
@@ -195,6 +197,9 @@ export default function SourcesPage() {
                         <div className="font-mono text-[11px] text-muted">{d.doc_id}</div>
                       </td>
                       <td className="px-5 py-2.5 text-body">{SOURCE_LABEL[d.source_type]}</td>
+                      <td className="px-5 py-2.5">
+                        {d.visibility === "internal" ? <VisibilityBadge visibility="internal" /> : <span className="text-xs text-muted">public</span>}
+                      </td>
                       <td className="px-5 py-2.5 text-right font-mono text-ink">{d.chunks}</td>
                       <td className="px-5 py-2.5">
                         {red.length ? (

@@ -29,6 +29,9 @@ def doc_id(file_name: str) -> str:
     if file_name == "tickets.csv":
         return "ticket:*"  # any resolved ticket
     if file_name.endswith(".md"):
+        if not (ROOT / "fixtures" / "help-centre" / file_name).exists():
+            # Kept as written. Listed under "Disputed eval cases" in the README.
+            print(f"warning: {file_name} is not in fixtures/help-centre; the expected source is kept as written")
         return f"help:{file_name.removesuffix('.md')}"
     matches = list((ROOT / "fixtures" / "docs-site").rglob(file_name))
     if len(matches) != 1:

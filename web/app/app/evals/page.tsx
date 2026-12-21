@@ -5,7 +5,16 @@ import { FlaskConical, Terminal } from "lucide-react";
 import PageHeader from "@/components/app/PageHeader";
 import { EmptyState, SkeletonRows } from "@/components/app/States";
 import { api } from "@/lib/api";
-import type { EvalRun } from "@/lib/types";
+import type { BugRun, EvalRun, RegressionRun } from "@/lib/types";
+
+interface EvalsPayload {
+  latest?: EvalRun;
+  holdout?: EvalRun;
+  blind?: EvalRun;
+  "blind-baseline"?: EvalRun;
+  regressions?: RegressionRun;
+  bugs?: BugRun;
+}
 
 const LABELS: Record<string, string> = {
   "retrieval_hit@5": "Retrieval hit@5",
@@ -16,25 +25,34 @@ const LABELS: Record<string, string> = {
   false_refusal_rate: "False refusal rate",
   pii_trap_declined: "PII traps declined",
   pii_leaks: "PII leak count",
+  internal_leaks_in_drafts: "Internal leaks in customer drafts",
 };
 
-const HEADLINE = ["retrieval_hit@5", "answer_accuracy", "citation_correctness", "faithfulness", "refusal_accuracy", "pii_leaks"];
+const SETS: { key: keyof EvalsPayload; label: string; note: string }[] = [
+  { key: "latest", label: "Dev set", note: "written with the code" },
+  { key: "holdout", label: "Held-out", note: "written with the code, not tuned on" },
+  { key: "blind-baseline", label: "Blind, before v2", note: "unseen set, first run" },
+  { key: "blind", label: "Blind, now", note: "after general fixes" },
+];
 
-function fmt(v: number) {
-  return Number.isInteger(v) ? String(v) : v.toFixed(3);
+const COUNTS = new Set(["pii_leaks", "internal_leaks_in_drafts"]);
+
+function fmt(v: number | undefined, key = "") {
+  if (v === undefined) return "-";
+  return COUNTS.has(key) ? String(v) : v.toFixed(3);
 }
 
 export default function EvalsPage() {
-  const [data, setData] = useState<Record<string, EvalRun> | null>(null);
+  const [data, setData] = useState<EvalsPayload | null>(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
-    api<Record<string, EvalRun>>("/api/evals/latest").then(setData).catch(() => setErr(true));
+    api<EvalsPayload>("/api/evals/latest").then(setData).catch(() => setErr(true));
   }, []);
 
   const header = (
     <PageHeader
       title="Evals"
-      description="The golden set, the held-out set and three deliberately broken builds. A broken build has to fail, or the eval proves nothing."
+      description="A dev set, a held-out set, a blind set written by someone who never saw the code, answers agents marked wrong, and deliberately broken builds that have to fail."
       action={
         <span className="hidden items-center gap-2 rounded-full border border-line bg-white px-4 py-2 font-mono text-xs text-ink md:inline-flex">
           <Terminal className="h-3.5 w-3.5 text-muted" /> make eval &amp;&amp; make eval-bugs
@@ -43,7 +61,7 @@ export default function EvalsPage() {
     />
   );
 
-  if (err)
+  if (err || (data && !data.latest))
     return (
       <>
         {header}
@@ -62,30 +80,43 @@ export default function EvalsPage() {
       </>
     );
 
-  const clean = data.latest;
-  const columns = Object.entries(data);
-  const misses = (clean.rows ?? []).filter(
-    (r) => (r.type === "answerable" && (r.decision !== "answered" || !r.fact_found)) || (r.type !== "answerable" && r.decision === "answered"),
-  );
+  const dev = data.latest!;
+  const sets = SETS.filter((s) => data[s.key]).map((s) => ({ ...s, run: data[s.key] as EvalRun }));
+  const blind = data.blind;
+  const before = data["blind-baseline"];
+  const blindMisses = (blind?.rows ?? []).filter((r) => !r.passed);
+  const reg = data.regressions;
+
+  const cards = [
+    { label: "Dev set", value: fmt(dev.score), hint: `${dev.counts.golden} questions fully correct` },
+    { label: "Held-out", value: fmt(data.holdout?.score), hint: `${data.holdout?.counts.golden ?? 0} questions` },
+    {
+      label: "Blind set",
+      value: fmt(blind?.score),
+      hint: before ? `was ${fmt(before.score)} before v2, ${blind?.counts.golden ?? 0} questions` : "",
+    },
+    { label: "Internal leaks in drafts", value: fmt(dev.metrics.internal_leaks_in_drafts, "internal_leaks_in_drafts"), hint: "must be 0" },
+    { label: "PII leaks", value: fmt(dev.metrics.pii_leaks, "pii_leaks"), hint: "must be 0" },
+    { label: "Regressions fixed", value: reg ? `${reg.fixed}/${reg.total}` : "-", hint: "answers marked wrong" },
+  ];
 
   return (
     <>
       {header}
-      <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
-        {HEADLINE.map((m) => (
-          <div key={m} className="card p-5">
-            <p className="text-[13px] text-body">{LABELS[m].replace(" (unanswerable)", "")}</p>
-            <p className="mt-3 font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-ink">{fmt(clean.metrics[m])}</p>
-            <p className="mt-2 font-mono text-[11px] text-muted">
-              target {clean.thresholds[m][0]} {clean.thresholds[m][1]}
-            </p>
+      <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-testid="eval-cards">
+        {cards.map((c) => (
+          <div key={c.label} className="card p-5">
+            <p className="text-[13px] text-body">{c.label}</p>
+            <p className="mt-3 font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-ink">{c.value}</p>
+            <p className="mt-2 text-[11px] text-muted">{c.hint}</p>
           </div>
         ))}
       </section>
 
       <p className="mt-4 text-sm text-body">
-        {clean.counts.golden} golden questions ({clean.counts.answerable} answerable, {clean.counts.unanswerable} unanswerable,{" "}
-        {clean.counts.pii_traps} PII traps), run offline in demo mode on <span className="font-mono text-xs">{clean.ran_at}</span>.
+        Score = share of questions fully correct: answered with every key fact and a citation to an expected source, or
+        refused the right way. Run offline in demo mode on <span className="font-mono text-xs">{dev.ran_at}</span>. The blind
+        set reports its score but only fails the build on safety metrics.
       </p>
 
       <div className="card mt-6 overflow-hidden">
@@ -95,56 +126,102 @@ export default function EvalsPage() {
               <tr className="border-b border-line">
                 <th className="px-5 py-3 font-normal">Metric</th>
                 <th className="px-5 py-3 font-normal">Target</th>
-                {columns.map(([name, run]) => (
-                  <th key={name} className="px-5 py-3 text-right font-normal">
-                    <div className="text-ink">
-                      {name === "latest" ? "Golden set" : name === "holdout" ? "Held-out set" : `bug: ${run.bugs.join(",")}`}
-                    </div>
-                    <span className={`pill mt-1 ${run.passed ? "pill-ok" : "pill-bad"}`}>{run.passed ? "PASS" : "FAIL"}</span>
+                {sets.map((s) => (
+                  <th key={s.key} className="px-5 py-3 text-right font-normal">
+                    <div className="text-ink">{s.label}</div>
+                    <div className="text-[10px]">{s.note}</div>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
+              <tr className="border-b border-line bg-canvas/60">
+                <td className="px-5 py-2.5 font-medium text-ink">Questions fully correct</td>
+                <td />
+                {sets.map((s) => (
+                  <td key={s.key} className="px-5 py-2.5 text-right font-mono font-medium text-ink">
+                    {fmt(s.run.score)}
+                  </td>
+                ))}
+              </tr>
               {Object.keys(LABELS).map((m) => (
                 <tr key={m} className="border-b border-line transition last:border-0 hover:bg-canvas">
                   <td className="px-5 py-2.5 text-ink">{LABELS[m]}</td>
                   <td className="px-5 py-2.5 font-mono text-xs text-muted">
-                    {clean.thresholds[m][0]} {clean.thresholds[m][1]}
+                    {dev.thresholds[m]?.[0]} {dev.thresholds[m]?.[1]}
                   </td>
-                  {columns.map(([name, run]) => (
-                    <td
-                      key={name}
-                      className={`px-5 py-2.5 text-right font-mono ${run.verdict[m] ? "text-ink" : "bg-red-50 font-semibold text-red-700"}`}
-                    >
-                      {fmt(run.metrics[m])}
-                    </td>
-                  ))}
+                  {sets.map((s) => {
+                    const ok = s.run.verdict[m];
+                    return (
+                      <td
+                        key={s.key}
+                        className={`px-5 py-2.5 text-right font-mono ${ok === false ? "bg-red-50 font-semibold text-red-700" : "text-ink"}`}
+                      >
+                        {fmt(s.run.metrics[m], m)}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
-              <tr>
-                <td className="px-5 py-2.5 text-body">Latency p50 / p95</td>
-                <td />
-                {columns.map(([name, run]) => (
-                  <td key={name} className="px-5 py-2.5 text-right font-mono text-xs text-muted">
-                    {run.latency_ms.p50} / {run.latency_ms.p95} ms
-                  </td>
-                ))}
-              </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      {misses.length > 0 && (
+      <section className="mt-6 grid gap-6 xl:grid-cols-2">
+        {data.bugs && (
+          <div className="card overflow-hidden">
+            <div className="border-b border-line px-5 py-4">
+              <h2 className="text-[15px] font-medium">Seeded bugs</h2>
+              <p className="text-xs text-muted">make eval-bugs: each broken build must fail the dev set</p>
+            </div>
+            <table className="w-full text-sm">
+              <tbody>
+                {data.bugs.rows.map((b) => (
+                  <tr key={b.bug} className="border-b border-line last:border-0">
+                    <td className="px-5 py-2.5 font-mono text-xs text-ink">{b.bug}</td>
+                    <td className="px-5 py-2.5">
+                      <span className={`pill ${b.result === b.expected ? "pill-ok" : "pill-bad"}`}>{b.result}</span>
+                    </td>
+                    <td className="px-5 py-2.5 font-mono text-[11px] text-body">{b.caught_by}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="card p-5">
+          <h2 className="text-[15px] font-medium">Regression set</h2>
+          <p className="text-xs text-muted">Answers agents marked wrong, re-run by make eval</p>
+          {!reg || reg.total === 0 ? (
+            <p className="mt-3 text-sm text-body">No answers marked wrong yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {reg.rows.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-baseline gap-2">
+                  <span className={`pill ${r.fixed ? "pill-ok" : "pill-warn"}`}>{r.fixed ? "fixed" : "open"}</span>
+                  <span className="text-ink">{r.question}</span>
+                  <span className="text-xs text-muted">{r.rule}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {blindMisses.length > 0 && (
         <div className="card mt-6 p-5">
-          <h2 className="text-[15px] font-medium">Golden set misses ({misses.length})</h2>
+          <h2 className="text-[15px] font-medium">Blind set misses ({blindMisses.length})</h2>
+          <p className="text-xs text-muted">Mostly vocabulary the offline engine has no synonym for. Disputed cases are listed in the README.</p>
           <ul className="mt-3 space-y-2 text-sm text-body">
-            {misses.map((r) => (
+            {blindMisses.map((r) => (
               <li key={r.id} className="flex flex-wrap items-baseline gap-2">
-                <span className="font-mono text-xs text-muted">{r.id}</span>
+                <span className="font-mono text-xs text-muted">{r.id.replace("blind-", "")}</span>
                 <span className="text-ink">{r.question}</span>
-                <span className="pill pill-warn">{r.decision === "answered" ? "answered without the key fact" : r.decision}</span>
+                <span className="pill pill-warn">
+                  {r.decision !== "answered" ? r.decision : r.fact_found ? "cited an unexpected source" : "answered without the key fact"}
+                </span>
               </li>
             ))}
           </ul>

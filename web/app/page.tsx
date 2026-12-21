@@ -9,7 +9,9 @@ import {
   EyeOff,
   FileSearch,
   FlaskConical,
+  History,
   ListChecks,
+  Lock,
   Plug,
   Quote,
   RefreshCw,
@@ -213,9 +215,10 @@ export default function Landing() {
             </p>
             <div className="relative mt-6 grid gap-2 sm:grid-cols-3">
               {[
-                ["Markdown", "31 help articles"],
-                ["Sitemap crawl", "5 release notes, 3 guides"],
-                ["Ticket CSV", "40 resolved, 2 open skipped"],
+                ["Help centre", "31 articles · public"],
+                ["Docs sitemap", "5 release notes, 3 guides · public"],
+                ["Ticket CSV", "41 resolved · internal"],
+                ["Internal notes", "2 runbooks · internal"],
               ].map(([k, v]) => (
                 <div key={k} className="rounded-xl border border-line bg-white/80 px-4 py-3">
                   <p className="text-[13px] font-medium text-ink">{k}</p>
@@ -347,7 +350,7 @@ export default function Landing() {
           title={<>Built so it <span className="accent-serif">can&apos;t</span> make things up quietly</>}
           sub="Legal's conditions became code paths, not prompt instructions."
         />
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
             {
               icon: UserCheck,
@@ -369,6 +372,16 @@ export default function Landing() {
               title: "Trace and audit log",
               body: "Each question stores the redacted query, every chunk with its scores, the guard's reasons and latency per step. Reviews and escalations are logged with the agent's name.",
             },
+            {
+              icon: Lock,
+              title: "Drafts quote public sources only",
+              body: "Tickets and runbooks are internal. The agent sees them, labelled. A customer draft is built from public sources, and the eval fails if one internal sentence gets in.",
+            },
+            {
+              icon: History,
+              title: "Newer source wins, and says so",
+              body: "Every passage carries its date. When an old ticket and a newer release note disagree, the answer uses the newer official source and shows which one it set aside.",
+            },
           ].map((c, i) => (
             <FadeUp key={c.title} delay={i * 70} className="card p-6">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-amber-soft to-sky-soft ring-1 ring-line">
@@ -385,17 +398,53 @@ export default function Landing() {
       <section className="mx-auto mt-32 max-w-6xl scroll-mt-10 px-5" id="evals">
         <SectionHead
           eyebrow="Evals"
-          title={<>Numbers from a real run, <span className="accent-serif">offline</span></>}
-          sub={`${E.golden.questions} golden questions: ${E.golden.answerable} answerable, ${E.golden.unanswerable} the docs don't cover, and ${E.golden.piiTraps} that fish for personal data. A ${E.holdout.questions}-question held-out set also passes.`}
+          title={<>Numbers from a real run, <span className="accent-serif">including</span> the bad ones</>}
+          sub={`A ${E.sets.dev.questions}-question dev set I wrote with the code, and a ${E.sets.blind.questions}-question blind set written by someone who never saw it. The blind set went from ${E.sets.blindBefore?.score} to ${E.sets.blind.score} after general fixes. Misses are listed, not hidden.`}
         />
-        <FadeUp className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-          {E.metrics.map((m) => (
-            <div key={m.key} className="card p-5">
+        <FadeUp className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-4" data-testid="landing-eval-cards">
+          {[
+            { label: "Dev set, fully correct", value: E.sets.dev.score, hint: `${E.sets.dev.questions} questions` },
+            { label: "Blind set, before v2", value: E.sets.blindBefore?.score ?? "-", hint: "first run, unseen questions" },
+            { label: "Blind set, now", value: E.sets.blind.score, hint: "after general fixes only" },
+            {
+              label: "Leaks in customer drafts",
+              value: E.table.find((r) => r.key === "internal_leaks_in_drafts")?.dev ?? "-",
+              hint: "internal text or PII, must be 0",
+            },
+          ].map((m) => (
+            <div key={m.label} className="card p-5">
               <p className="font-mono text-[34px] font-medium leading-none tracking-[-0.04em] text-ink">{m.value}</p>
               <p className="mt-3 text-[13px] text-ink">{m.label}</p>
-              <p className="mt-1 font-mono text-[11px] text-muted">target {m.target}</p>
+              <p className="mt-1 text-[11px] text-muted">{m.hint}</p>
             </div>
           ))}
+        </FadeUp>
+
+        <FadeUp className="card mt-6 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-muted">
+                <tr className="border-b border-line">
+                  <th className="px-6 py-2.5 font-normal">Metric</th>
+                  <th className="px-6 py-2.5 font-normal">Target</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Dev set</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Blind, before</th>
+                  <th className="px-6 py-2.5 text-right font-normal">Blind, now</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono text-[13px]">
+                {E.table.map((r) => (
+                  <tr key={r.key} className="border-b border-line last:border-0">
+                    <td className="px-6 py-2.5 font-sans text-ink">{r.label}</td>
+                    <td className="px-6 py-2.5 text-xs text-muted">{r.target}</td>
+                    <td className="px-6 py-2.5 text-right text-ink">{r.dev}</td>
+                    <td className="px-6 py-2.5 text-right text-body">{r.blindBefore}</td>
+                    <td className="px-6 py-2.5 text-right text-ink">{r.blind}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </FadeUp>
 
         <FadeUp className="card mt-6 overflow-hidden">
@@ -434,7 +483,7 @@ export default function Landing() {
         <p className="mt-5 text-center text-sm text-body">
           From <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">make eval</code> and{" "}
           <code className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[13px] text-ink ring-1 ring-line">make eval-bugs</code> in demo
-          mode. I wrote the corpus and the golden set, so expect lower numbers on real customer data.
+          mode. The blind set is the honest number. Expect lower on real customer data.
         </p>
       </section>
 

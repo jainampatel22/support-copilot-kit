@@ -38,9 +38,11 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-4 pt-5">
         <Wordmark href="/app" className="px-1" />
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-canvas px-2.5 py-2">
-          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-soft text-[10px] font-semibold text-amber-ink">L</span>
+          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-soft text-[10px] font-semibold text-amber-ink">
+            {(health?.customer.product_name ?? "S")[0]}
+          </span>
           <span className="min-w-0 whitespace-nowrap text-[12px] tracking-[-0.01em] text-ink">
-            Ledgerly support <span className="text-muted">· fictional</span>
+            {health?.customer.workspace_label ?? "Support"} <span className="text-muted">· fictional</span>
           </span>
         </div>
       </div>

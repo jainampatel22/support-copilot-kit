@@ -40,9 +40,11 @@ eval: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/blind.jsonl --out evals/results/blind.json --report-only
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --regressions
+	@node web/scripts/eval-snapshot.mjs
 
 eval-bugs: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/seeded_bugs.py
+	@node web/scripts/eval-snapshot.mjs
 
 export-feedback: $(VPY)
 	cd api && $(VPY) -m copilot.cli export-feedback

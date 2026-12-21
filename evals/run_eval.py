@@ -276,6 +276,7 @@ def run(golden_path: Path, out_path: Path | None, verbose: bool, report_only: bo
                        "unanswerable": len(una), "pii_traps": len(trap)},
             "latency_ms": {"p50": round(p50, 2), "p95": round(p95, 2)},
             "customer": customer.current().name,
+            "index": {"docs": stats.added, "chunks": stats.chunks_written, "redactions": stats.redactions},
             "leaks": leaks,
             "internal_leaks": internal_leak_rows,
             "rows": rows,

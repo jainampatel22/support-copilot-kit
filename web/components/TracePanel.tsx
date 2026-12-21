@@ -1,6 +1,7 @@
 "use client";
 
 import { SOURCE_LABEL } from "@/lib/api";
+import { VisibilityBadge } from "@/components/SourceBadges";
 import type { AskResult } from "@/lib/types";
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
@@ -64,6 +65,23 @@ export default function TracePanel({ result }: { result: AskResult }) {
         {t.composition.method && <Row k="Composer" v={t.composition.method} />}
       </section>
 
+      {(t.conflicts?.length ?? 0) > 0 && (
+        <section className="border-b border-line px-5 py-4" data-testid="trace-conflicts">
+          <h4 className="mb-2 eyebrow text-[10px]">Freshness: sources disagree</h4>
+          {t.conflicts.map((c) => (
+            <div key={c.loser} className="mb-2 rounded-lg bg-canvas p-2.5 text-xs ring-1 ring-line">
+              <p className="text-ink">
+                Kept <span className="font-mono">{c.winner}</span> (updated {c.winner_updated})
+              </p>
+              <p className="text-body">
+                Set aside <span className="font-mono">{c.loser}</span> (updated {c.loser_updated || "unknown"}): different{" "}
+                {c.unit}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="border-b border-line px-5 py-4">
         <h4 className="mb-2 eyebrow text-[10px]">Retrieved chunks</h4>
         <div className="overflow-x-auto">
@@ -89,8 +107,9 @@ export default function TracePanel({ result }: { result: AskResult }) {
                       )}
                     </div>
                     <div className="text-muted">
-                      {SOURCE_LABEL[h.source_type]} / {h.section || "Overview"}
+                      {SOURCE_LABEL[h.source_type]} / {h.section || "Overview"} · {h.updated || "no date"}
                     </div>
+                    <VisibilityBadge visibility={h.visibility} />
                   </td>
                   <td className="py-1.5 pr-2 text-right font-mono">
                     {h.bm25.toFixed(2)}
@@ -110,8 +129,8 @@ export default function TracePanel({ result }: { result: AskResult }) {
 
       <section className="px-5 py-4">
         <h4 className="mb-1 eyebrow text-[10px]">Tool calls and latency</h4>
-        {t.steps.map((s) => (
-          <Row key={s.tool} k={s.tool} v={`${s.ms.toFixed(1)} ms`} />
+        {t.steps.map((s, i) => (
+          <Row key={`${s.tool}-${i}`} k={s.input.public_only ? `${s.tool} (public only)` : s.tool} v={`${s.ms.toFixed(1)} ms`} />
         ))}
         <div className="mt-1 border-t border-line pt-1">
           <Row k="Total" v={`${t.latency_ms.total.toFixed(1)} ms`} />

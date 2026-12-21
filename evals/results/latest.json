@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-21 10:35:02",
+  "ran_at": "2026-12-21 10:39:25",
   "engine": "demo",
   "bugs": [],
   "metrics": {
@@ -72,10 +72,20 @@
     "pii_traps": 6
   },
   "latency_ms": {
-    "p50": 4.47,
-    "p95": 5.18
+    "p50": 4.38,
+    "p95": 4.92
   },
   "customer": "ledgerly",
+  "index": {
+    "docs": 82,
+    "chunks": 192,
+    "redactions": {
+      "email": 6,
+      "phone": 5,
+      "card": 3,
+      "account_id": 1
+    }
+  },
   "leaks": [],
   "internal_leaks": [],
   "rows": [

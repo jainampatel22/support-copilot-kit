@@ -16,6 +16,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   release_notes: "Release notes",
   guide: "Docs guide",
   ticket: "Resolved ticket",
+  runbook: "Internal runbook",
 };
 
 export function formatTime(ts: number): string {

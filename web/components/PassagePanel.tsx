@@ -1,6 +1,7 @@
 "use client";
 
 import { SOURCE_LABEL } from "@/lib/api";
+import { UpdatedBadge, VisibilityBadge } from "@/components/SourceBadges";
 import type { Citation } from "@/lib/types";
 
 function highlight(text: string, claim: string) {
@@ -27,10 +28,11 @@ export default function PassagePanel({ citation, claim }: { citation: Citation |
   return (
     <div className="card overflow-hidden">
       <div className="border-b border-line px-5 py-4">
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="rounded bg-accent-600 px-1.5 py-0.5 font-semibold text-white">{citation.n}</span>
           <span>{SOURCE_LABEL[citation.source_type] ?? citation.source_type}</span>
-          {citation.updated && <span>updated {citation.updated}</span>}
+          <UpdatedBadge date={citation.updated} />
+          <VisibilityBadge visibility={citation.visibility} />
         </div>
         <h3 className="mt-2 font-medium text-ink">{citation.title}</h3>
         <p className="text-sm text-muted">{citation.section || "Overview"}</p>
