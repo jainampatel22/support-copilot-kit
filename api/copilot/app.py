@@ -2,6 +2,7 @@
 drafts are approved by an agent and sent from the helpdesk by a human."""
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -9,7 +10,7 @@ import sqlite3
 import time
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
@@ -205,6 +206,51 @@ def chunk(chunk_id: str) -> dict:
     if not c:
         raise HTTPException(404, "chunk not found")
     return c
+
+
+# ---------------------------------------------------------------- MCP (read-only)
+# The MCP server (mcp/copilot_mcp.py) reads through these three GET routes only. Visibility is
+# enforced here, next to the data, not in the MCP process: without the internal token a caller
+# sees public sources only, and an internal document answers 404 as if it did not exist.
+def _mcp_scope(authorization: str | None) -> str:
+    """ "internal" with a matching COPILOT_INTERNAL_TOKEN, "public" with no token, 401 with a wrong one."""
+    if not authorization:
+        return "public"
+    token = os.getenv("COPILOT_INTERNAL_TOKEN", "").strip()
+    given = authorization.removeprefix("Bearer ").strip()
+    if token and len(token) >= 16 and hmac.compare_digest(given, token):
+        return "internal"
+    raise HTTPException(401, "internal token not accepted; leave it out for public sources only")
+
+
+@app.get("/api/mcp/search")
+def mcp_search(query: str = Query(min_length=2, max_length=2000), k: int = Query(5, ge=1, le=20),
+               source_type: list[SourceType] | None = Query(None),
+               authorization: str | None = Header(None)) -> dict:
+    scope = _mcp_scope(authorization)
+    results = copilot().search(query, k, source_type, public_only=scope == "public")
+    keep = ("doc_id", "chunk_id", "title", "section", "source_type", "url", "updated", "visibility", "text")
+    return {"scope": scope, "results": [{k_: r[k_] for k_ in keep} | {"score": r["fused"]} for r in results]}
+
+
+@app.get("/api/mcp/answer")
+def mcp_answer(question: str = Query(min_length=2, max_length=4000), authorization: str | None = Header(None)) -> dict:
+    scope = _mcp_scope(authorization)
+    r = copilot().ask(question, mode="answer", agent_name=f"mcp ({scope})", public_only=scope == "public")
+    keep = ("n", "doc_id", "chunk_id", "title", "section", "url", "updated", "visibility", "text")
+    return {"scope": scope, "trace_id": r["trace_id"], "decision": r["decision"], "answer": r["answer"],
+            "confidence": r["confidence"], "confidence_label": r["confidence_label"],
+            "citations": [{k_: c[k_] for k_ in keep} for c in r["citations"]],
+            "freshness_notes": r["freshness_notes"]}
+
+
+@app.get("/api/mcp/sources/{doc_id:path}")
+def mcp_source(doc_id: str, authorization: str | None = Header(None)) -> dict:
+    scope = _mcp_scope(authorization)
+    doc = copilot().document(doc_id, public_only=scope == "public")
+    if not doc:
+        raise HTTPException(404, "document not found")
+    return {"scope": scope} | doc
 
 
 @app.get("/api/sources")
