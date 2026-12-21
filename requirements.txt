@@ -1,0 +1,6 @@
+# The API function on Vercel (support-copilot-kit-api, entry server.py). Same packages as
+# api/requirements.txt and api/requirements-embed.txt, pinned to what the tests ran on.
+fastapi==0.168.3
+pydantic==2.14.4
+pyyaml==6.0.5
+numpy==2.5.5

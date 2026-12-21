@@ -12,3 +12,4 @@ evals/results/bug-*.json
 .DS_Store
 models/
 var/
+.vercel
