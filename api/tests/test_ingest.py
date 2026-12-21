@@ -26,7 +26,7 @@ def test_all_three_connectors_load():
     docs = {c.name: list(c.load()) for c in default_connectors(REPO_ROOT / "fixtures")}
     assert len(docs["markdown"]) >= 30
     assert len(docs["sitemap"]) == 8
-    assert len(docs["tickets"]) == 40  # open tickets are skipped
+    assert len(docs["tickets"]) == 41  # open tickets are skipped
     assert all("requester" not in d.text for d in docs["tickets"])
 
 
@@ -36,11 +36,11 @@ def test_incremental_reindex(tmp_path):
     conn = store.connect(":memory:")
 
     first = ingest(conn, default_connectors(fixtures))
-    assert first.added == 79 and first.updated == 0
+    assert first.added == 80 and first.updated == 0
 
     again = ingest(conn, default_connectors(fixtures))
     assert (again.added, again.updated, again.removed, again.chunks_written) == (0, 0, 0, 0)
-    assert again.unchanged == 79
+    assert again.unchanged == 80
 
     doc = fixtures / "help-centre" / "late-fees.md"
     doc.write_text(doc.read_text().replace("at most 5%", "at most 4%"))

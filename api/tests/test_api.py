@@ -41,7 +41,7 @@ def test_health_and_sources(tmp_path, monkeypatch):
     client = make_client(tmp_path, monkeypatch)
     h = client.get("/api/health").json()
     assert h["engine"] == "demo" and h["chunks"] > 100
-    assert len(client.get("/api/sources").json()) == 79
+    assert len(client.get("/api/sources").json()) == 80
     chunk_id = "help:webhooks%232"  # "#" must be URL-encoded
     assert client.get(f"/api/chunks/{chunk_id}").json()["section"] == "Verifying signatures"
 

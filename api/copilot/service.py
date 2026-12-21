@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import config, guard, store
+from . import config, freshness, guard, store
 from .compose import Composition, check_faithfulness, compose_extractive, compose_openai
 from .connectors import default_connectors
 from .ingest import IngestStats, ingest
@@ -95,11 +95,14 @@ class Copilot:
                                             confidence=d.confidence, reasons=d.reasons).model_dump(),
         )
 
+        # Older or less official passages that disagree with a newer source are set aside.
+        comp_hits, conflicts = freshness.resolve(query, hits)
         comp: Composition | None = None
         if decision.answerable:
             comp = tracer.call(
-                "compose_answer", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in hits]},
-                lambda: self._compose(index, query, hits),
+                "compose_answer", {"query": query, "chunk_ids": [h.chunk.chunk_id for h in comp_hits],
+                                   "set_aside": [c.loser.chunk.chunk_id for c in conflicts]},
+                lambda: self._compose(index, query, comp_hits),
                 lambda c: ComposeAnswerOut(text=c.text, cited_chunk_ids=[h.chunk.chunk_id for h in c.citations],
                                            method=c.method).model_dump(),
             )
@@ -144,7 +147,9 @@ class Copilot:
             "confidence": decision.confidence if answered else min(decision.confidence, 0.5),
             "confidence_label": decision.label if answered else "low",
             "draft": draft,
+            "freshness_notes": [c.note() for c in conflicts] if answered else [],
             "trace": {
+                "conflicts": [c.as_dict() for c in conflicts],
                 "query": question if not red.total else query,
                 "query_redactions": red.counts,
                 "retrieved": [h.as_dict() | {"text": redact(h.chunk.text).text} for h in hits],

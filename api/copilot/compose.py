@@ -13,17 +13,16 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from . import config
+from .freshness import HISTORICAL
 from .guard import INTENT_WEIGHT, term_in
+from .glossary import expand
 from .retrieval import Hit, HybridIndex
 from .text import INTENT_TERMS, sentences, strip_citations, tokens
 
 MAX_SENTENCES = 3
 MAX_SOURCES = 3
 # Official docs beat one customer's ticket when both say the same thing.
-SOURCE_PRIOR = {"help_centre": 0.0, "guide": 0.0, "release_notes": -0.02, "ticket": -0.08}
-# Sentences that describe how things used to work. Quoting them as the answer
-# misleads customers, so they are never extracted.
-HISTORICAL = re.compile(r"^(At the time|Previously|Before (this|the) release|Until (recently|this release))\b", re.I)
+SOURCE_PRIOR = {"help_centre": 0.0, "guide": 0.0, "release_notes": -0.02, "ticket": -0.15}
 PRONOUN_START = re.compile(r"^(It|This|They|These|That)\b")
 QUANT_Q = re.compile(r"\b(how (long|many|much|often|soon|fast)|when|what time|which day|limit|cost|price|fee|fees|how big|size|max|maximum|minimum)\b", re.I)
 HAS_NUMBER = re.compile(r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|once|twice|hour|hours|day|days|minutes)\b", re.I)
@@ -56,6 +55,7 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
         return Composition("", [], "extractive")
     top_bm = hits[0].bm25 or max(h.bm25 for h in hits)
     sources = [h for i, h in enumerate(hits[:4]) if i == 0 or h.bm25 >= 0.45 * top_bm][:MAX_SOURCES]
+    sources += _siblings(index, query, hits[0], sources)
 
     quantitative = bool(QUANT_Q.search(query))
     raw: list[tuple[float, int, int, str]] = []
@@ -117,6 +117,19 @@ def compose_extractive(index: HybridIndex, query: str, hits: list[Hit]) -> Compo
     if config.bug("wrong-citation"):
         comp = _misattribute(comp, hits)
     return comp
+
+
+def _siblings(index: HybridIndex, query: str, top: Hit, sources: list[Hit]) -> list[Hit]:
+    """Other sections of the best document. The answer often sits one heading
+    away from the section that matched best (a plan note in the intro, a row
+    limit under "File requirements")."""
+    have = {h.chunk.chunk_id for h in sources}
+    q_toks = tokens(expand(query))
+    out = []
+    for c in index.chunks:
+        if c.doc_id == top.chunk.doc_id and c.chunk_id not in have:
+            out.append(Hit(c, index.bm25(q_toks, c), None, 0.0, None, 0.0))
+    return out
 
 
 def _jaccard(a: set[str], b: set[str]) -> float:
