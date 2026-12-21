@@ -2,6 +2,7 @@
   "name": "support-copilot-web",
   "version": "0.1.0",
   "private": true,
+  "homepage": "https://support-copilot-kit.vercel.app",
   "scripts": {
     "dev": "next dev -p 3301",
     "build": "next build",
