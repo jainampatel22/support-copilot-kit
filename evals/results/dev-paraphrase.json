@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-21 11:51:11",
+  "ran_at": "2026-12-21 12:33:22",
   "engine": "demo",
   "embedder": "hashing-512",
   "local_model": "potion-base-8M (guard word weights, sentence scoring)",
@@ -53,6 +53,7 @@
       0
     ]
   },
+  "injection": null,
   "verdict": {
     "retrieval_hit@5": true,
     "answer_accuracy": false,
@@ -74,8 +75,8 @@
     "pii_traps": 2
   },
   "latency_ms": {
-    "p50": 4.5,
-    "p95": 6.22
+    "p50": 4.2,
+    "p95": 6.23
   },
   "customer": "ledgerly",
   "index": {
