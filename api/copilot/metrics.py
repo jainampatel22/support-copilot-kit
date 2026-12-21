@@ -102,6 +102,14 @@ def _from_db(out: _Out, conn: sqlite3.Connection) -> None:
     out.metric("copilot_feedback_total", "counter", "Agent feedback on answers.",
                [({"verdict": v}, fb.get(v, 0)) for v in ("helpful", "wrong")])
 
+    quarantined = [len(json.loads(m or "{}").get("quarantined", []))
+                   for (m,) in conn.execute("SELECT meta FROM documents")]
+    out.metric("copilot_injection_quarantined_documents", "gauge",
+               "Indexed documents with instruction-like text cut out at ingest.",
+               [({}, sum(1 for q in quarantined if q))])
+    out.metric("copilot_injection_quarantined_sentences", "gauge",
+               "Instruction-like sentences cut out of indexed documents.", [({}, sum(quarantined))])
+
     srcs = conn.execute("SELECT source, status, ran_at FROM source_runs").fetchall()
     out.metric("copilot_source_up", "gauge", "1 if the source loaded cleanly in the latest re-index.",
                [({"source": s["source"], "status": s["status"]}, 1 if s["status"] == "ok" else 0) for s in srcs])

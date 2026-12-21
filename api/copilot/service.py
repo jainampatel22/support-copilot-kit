@@ -16,7 +16,7 @@ from .compose import Composition, check_faithfulness, compose_extractive, compos
 from .connectors import build_connectors
 from .ingest import IngestStats, ingest, source_status
 from .redact import redact
-from .retrieval import Hit, HybridIndex, passage
+from .retrieval import Hit, HybridIndex, passage, vector_status
 from .tools import (
     CheckAnswerabilityOut,
     ComposeAnswerOut,
@@ -76,18 +76,21 @@ class Tracer:
 class Copilot:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
-        self._lock = threading.Lock()
+        # One shared SQLite connection: a re-index holds this lock for its whole transaction, and every
+        # other write takes it too, so a question cannot commit half of a re-index (December drill).
+        self._lock = threading.RLock()
         self.index = HybridIndex(conn)
 
     # ---------------------------------------------------------------- ingest
-    def reindex(self, connectors: list | None = None, actor: str = "system") -> IngestStats:
+    def reindex(self, connectors: list | None = None, actor: str = "system", allow_removals: bool = False) -> IngestStats:
         with self._lock:
             if connectors is None:
-                stats = ingest(self.conn, build_connectors(customer.current()), prune_unknown=True)
+                stats = ingest(self.conn, build_connectors(customer.current()), prune_unknown=True,
+                               allow_removals=allow_removals)
             else:
-                stats = ingest(self.conn, connectors)
+                stats = ingest(self.conn, connectors, allow_removals=allow_removals)
             self.index = HybridIndex(self.conn)
-        store.audit(self.conn, actor, "reindex", None, stats.as_dict())
+            store.audit(self.conn, actor, "reindex", None, stats.as_dict())
         return stats
 
     # ---------------------------------------------------------------- ask
@@ -194,6 +197,7 @@ class Copilot:
             "internal_evidence": [h.as_dict() | {"text": redact(h.chunk.text).text} for h in internal_seen],
             "index_status": self.index_status(),
             "trace": {
+                "search_mode": "hybrid" if not vector_status() else f"keyword only ({vector_status()})",
                 "conflicts": [c.as_dict() for c in conflicts],
                 "query": question if not red.total else query,
                 "query_redactions": red.counts,
@@ -208,10 +212,11 @@ class Copilot:
                 "latency_ms": {"total": total_ms, **{s.tool: s.ms for s in tracer.steps}},
             },
         }
-        store.save_trace(self.conn, trace_id, mode, query, result["decision"], result)
-        store.audit(self.conn, agent_name, "ask" if mode == "answer" else "draft_requested", trace_id,
-                    {"decision": result["decision"], "confidence": result["confidence"],
-                     "cited": [c["chunk_id"] for c in citations]})
+        with self._lock:
+            store.save_trace(self.conn, trace_id, mode, query, result["decision"], result)
+            store.audit(self.conn, agent_name, "ask" if mode == "answer" else "draft_requested", trace_id,
+                        {"decision": result["decision"], "confidence": result["confidence"],
+                         "cited": [c["chunk_id"] for c in citations]})
         return result
 
     def _compose(self, index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
@@ -219,10 +224,10 @@ class Copilot:
         if config.mode() == "openai":
             try:
                 comp = compose_openai(index, query, hits)
-            except Exception as exc:  # network or API error: stay useful offline
+            except Exception as exc:  # network or API error, or the model echoed injected text
                 comp = compose_extractive(index, query, hits)
                 comp.method = "extractive-fallback"
-                comp.notes.append(f"OpenAI call failed: {type(exc).__name__}")
+                comp.notes.append(f"OpenAI call failed: {type(exc).__name__}: {str(exc)[:120]}")
             else:
                 comp.faithfulness = check_faithfulness(comp.text, [passage(h.chunk) for h in comp.citations])
                 if comp.text and comp.faithfulness["score"] < 1.0:
@@ -246,14 +251,22 @@ class Copilot:
             f"Best regards,\n{agent_name}"
         )
         draft_id = store.new_id("dr")
+        with self._lock:
+            self._insert_draft(draft_id, trace_id, message, body)
+        return {"draft_id": draft_id, "status": "pending_review", "text": body}
+
+    def _insert_draft(self, draft_id: str, trace_id: str, message: str, body: str) -> None:
         self.conn.execute(
             "INSERT INTO drafts (draft_id, trace_id, created_at, customer_message, draft_text, status) VALUES (?,?,?,?,?,?)",
             (draft_id, trace_id, time.time(), message, body, "pending_review"),
         )
         self.conn.commit()
-        return {"draft_id": draft_id, "status": "pending_review", "text": body}
 
     def review_draft(self, draft_id: str, approve: bool, agent_name: str, final_text: str | None = None) -> dict:
+        with self._lock:
+            return self._review_draft(draft_id, approve, agent_name, final_text)
+
+    def _review_draft(self, draft_id: str, approve: bool, agent_name: str, final_text: str | None) -> dict:
         row = self.conn.execute("SELECT * FROM drafts WHERE draft_id = ?", (draft_id,)).fetchone()
         if not row:
             raise KeyError(draft_id)
@@ -276,9 +289,10 @@ class Copilot:
         if not trace:
             raise KeyError(trace_id)
         esc_id = store.new_id("esc")
-        store.audit(self.conn, agent_name, "escalated_to_tier2", trace_id,
-                    {"escalation_id": esc_id, "note": redact(note).text, "query": trace["query"],
-                     "guard_reasons": trace["payload"]["trace"]["guard"]["reasons"]})
+        with self._lock:
+            store.audit(self.conn, agent_name, "escalated_to_tier2", trace_id,
+                        {"escalation_id": esc_id, "note": redact(note).text, "query": trace["query"],
+                         "guard_reasons": trace["payload"]["trace"]["guard"]["reasons"]})
         return {"escalation_id": esc_id, "trace_id": trace_id, "status": "queued_for_tier2"}
 
     # ---------------------------------------------------------------- feedback
@@ -300,11 +314,12 @@ class Copilot:
             "cited": json.dumps([c["doc_id"] for c in payload["citations"]]),
             "correct_source": correct_source if verdict == "wrong" else None, "note": redact(note).text,
         }
-        self.conn.execute(f"INSERT INTO feedback ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
-                          tuple(row.values()))
-        self.conn.commit()
-        store.audit(self.conn, agent_name, f"feedback_{verdict}", trace_id,
-                    {"correct_source": row["correct_source"], "note": row["note"]})
+        with self._lock:
+            self.conn.execute(f"INSERT INTO feedback ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
+                              tuple(row.values()))
+            self.conn.commit()
+            store.audit(self.conn, agent_name, f"feedback_{verdict}", trace_id,
+                        {"correct_source": row["correct_source"], "note": row["note"]})
         return {**row, "cited": json.loads(row["cited"])}
 
     def index_status(self) -> dict:
@@ -319,10 +334,16 @@ class Copilot:
     def sources(self) -> list[dict]:
         rows = self.conn.execute(
             """SELECT d.doc_id, d.source, d.source_type, d.title, d.url, d.updated, d.indexed_at, d.redactions,
-                      d.visibility, COUNT(c.chunk_id) AS chunks
+                      d.visibility, d.meta, COUNT(c.chunk_id) AS chunks
                FROM documents d LEFT JOIN chunks c USING(doc_id) GROUP BY d.doc_id ORDER BY d.source_type, d.title"""
         ).fetchall()
-        return [{**dict(r), "redactions": json.loads(r["redactions"])} for r in rows]
+        out = []
+        for r in rows:
+            row = {k: r[k] for k in r.keys() if k != "meta"}
+            row["redactions"] = json.loads(r["redactions"])
+            row["quarantined"] = json.loads(r["meta"] or "{}").get("quarantined", [])
+            out.append(row)
+        return out
 
     def chunk(self, chunk_id: str) -> dict | None:
         c = self.index.by_id.get(chunk_id)
