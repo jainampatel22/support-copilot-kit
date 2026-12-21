@@ -289,7 +289,7 @@ make ingest      # incremental re-index from /fixtures
 cd api && ../.venv/bin/python -m copilot.cli ask "How long do ACH payments take to clear?"
 ```
 
-Screenshots are taken with headless Playwright against the running demo: `make screenshots`. The script also clicks through the main flow (landing, Open dashboard, ask, click a citation, an unanswerable question, escalate, draft, approve in the queue) and fails if any step does not show up. It copies the Ask screenshot to `web/public/product-ask.png` for the landing page preview. If you already have Chromium, set `CHROMIUM_PATH` instead of running `npx playwright install`.
+Screenshots are taken with headless Playwright against the running demo: `make screenshots`. The script also clicks through the main flow (landing, Open dashboard, a conflict question with its freshness note, Helpful and Wrong feedback, an unanswerable question, escalate, a draft with internal evidence, approve in the queue, overview feedback, sources, evals) and fails if any step does not show up. It copies the Ask screenshot to `web/public/product-ask.png` for the landing page preview. If you already have Chromium, set `CHROMIUM_PATH` instead of running `npx playwright install`.
 
 To use OpenAI, copy `.env.example` to `.env` and set `OPENAI_API_KEY`. `make eval` always forces demo mode so CI stays offline.
 
@@ -299,7 +299,9 @@ To use OpenAI, copy `.env.example` to `.env` and set `OPENAI_API_KEY`. `make eva
 | Dashboard overview | ![Overview](docs/3-dashboard-overview.png) |
 | Out-of-scope question escalated, with a note for tier 2 | ![Escalate](docs/5-escalate.png) |
 | Draft approved from the queue. The customer's email and phone were redacted | ![Drafts queue](docs/6-drafts-approved.png) |
-| Evals page with the seeded-bug columns | ![Evals](docs/7-evals.png) |
+| Evals page: dev, held-out and blind side by side, seeded bugs, regression set | ![Evals](docs/7-evals.png) |
+| Customer draft quotes the public refund policy only; the internal runbook and ticket are shown to the agent | ![Draft with internal evidence](docs/9-draft-internal.png) |
+| Sources: status per source with visibility | ![Sources](docs/10-sources.png) |
 | Landing page on a phone | ![Mobile landing](docs/8-mobile-landing.png) |
 
 ## Deploying at a customer
