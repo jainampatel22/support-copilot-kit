@@ -7,7 +7,7 @@ VPY := $(CURDIR)/$(VENV)/bin/python
 API_PORT ?= 8301
 WEB_PORT ?= 3301
 
-.PHONY: setup embed-model deploy-local smoke backup restore db-check ingest api web demo eval eval-bugs test mcp mcp-test screenshots export-feedback check-config clean
+.PHONY: setup embed-model deploy-local smoke backup restore db-check ingest api web demo eval eval-live eval-bugs test mcp mcp-test screenshots export-feedback check-config clean
 
 $(VPY):
 	$(PY) -m venv $(VENV)
@@ -51,6 +51,9 @@ eval: $(VPY)
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --regressions
 	@node web/scripts/eval-snapshot.mjs
+
+eval-live: $(VPY)
+	$(VPY) evals/live_eval.py
 
 eval-bugs: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/seeded_bugs.py
