@@ -8,6 +8,8 @@ import time
 import uuid
 from pathlib import Path
 
+from .obs import log
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
   doc_id TEXT PRIMARY KEY,
@@ -107,6 +109,8 @@ def new_id(prefix: str) -> str:
 
 
 def audit(conn: sqlite3.Connection, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
+    # Mirrored to the JSON log first, so the trail survives a restore from an older backup.
+    log("audit", actor=actor, action=action, target=target, detail=detail or {})
     conn.execute(
         "INSERT INTO audit (ts, actor, action, target, detail) VALUES (?,?,?,?,?)",
         (time.time(), actor, action, target, json.dumps(detail or {})),
