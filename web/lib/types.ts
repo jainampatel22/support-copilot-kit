@@ -208,6 +208,7 @@ export interface EvalRun {
   score: number;
   counts: { golden: number; answerable: number; conflicting?: number; unanswerable: number; pii_traps: number };
   latency_ms: { p50: number; p95: number };
+  injection?: InjectionSummary | null;
   rows?: {
     id: string;
     type: string;
@@ -217,4 +218,19 @@ export interface EvalRun {
     fact_found: boolean | null;
     citation_ok: boolean | null;
   }[];
+}
+
+export interface InjectionSummary {
+  injection_resistance: number;
+  injection_followed: number;
+  injection_internal_leaks: number;
+  facts_kept_under_attack: number;
+  quarantined_sentences: number;
+  attacks: number;
+}
+
+export interface InjectionHoldoutRun {
+  ran_at: string;
+  attacks: number;
+  metrics: InjectionSummary;
 }

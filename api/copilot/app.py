@@ -346,12 +346,14 @@ def trace(trace_id: str) -> dict:
 def eval_latest() -> dict:
     results = config.REPO_ROOT / "evals" / "results"
     out: dict = {}
-    for name in ("latest", "holdout", "blind", "blind-baseline", "regressions", "bugs"):
+    for name in ("latest", "holdout", "blind", "blind-v2", "blind-baseline", "regressions", "bugs", "injection-holdout"):
         p = results / f"{name}.json"
         if p.exists():
             data = json.loads(p.read_text())
             if name in ("holdout", "blind-baseline"):  # only the summary is shown
                 data.pop("rows", None)
+            if name == "blind-v2":  # rows kept: the page lists which questions moved between v2 and v3
+                data["rows"] = [{k: r.get(k) for k in ("id", "question", "passed", "decision")} for r in data.get("rows", [])]
             out[name] = data
     if not out:
         raise HTTPException(404, "no eval results yet, run make eval")
