@@ -30,7 +30,8 @@ function DraftCard({ d, onDone }: { d: DraftRow; onDone: () => void }) {
   const [text, setText] = useState(strip(d.final_text ?? d.draft_text));
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const s = STATUS[d.status];
+  const [status, setStatus] = useState(d.status);
+  const s = STATUS[status];
 
   async function review(approve: boolean) {
     setBusy(true);
@@ -40,6 +41,7 @@ function DraftCard({ d, onDone }: { d: DraftRow; onDone: () => void }) {
         body: JSON.stringify({ agent_name: agent, final_text: approve ? text : null }),
       });
       if (approve) await navigator.clipboard?.writeText(text).catch(() => undefined);
+      setStatus(approve ? "approved" : "rejected");
       setMsg(
         approve
           ? `Approved by ${agent} and copied. Paste it into the helpdesk to send. Nothing was sent automatically.`

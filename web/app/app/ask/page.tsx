@@ -215,7 +215,7 @@ function AskWorkspace() {
                 {!loading && <CornerDownLeft className="h-3.5 w-3.5 opacity-70" />}
               </button>
             </div>
-            {mode === "answer" && (
+            {mode === "answer" && !result && (
               <div className="mt-4 border-t border-line pt-4">
                 <p className="eyebrow mb-2 text-[10px]">Try</p>
                 <div className="flex flex-wrap gap-2">

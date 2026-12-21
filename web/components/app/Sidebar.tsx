@@ -35,11 +35,11 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const { health, healthError, pendingDrafts } = useApp();
   return (
     <div className="flex h-full flex-col">
-      <div className="px-5 pt-5">
-        <Wordmark href="/app" />
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
-          <span className="grid h-6 w-6 place-items-center rounded-md bg-amber-soft text-[11px] font-semibold text-amber-ink">L</span>
-          <span className="min-w-0 truncate text-[13px] text-ink">
+      <div className="px-4 pt-5">
+        <Wordmark href="/app" className="px-1" />
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-canvas px-2.5 py-2">
+          <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-soft text-[10px] font-semibold text-amber-ink">L</span>
+          <span className="min-w-0 whitespace-nowrap text-[12px] tracking-[-0.01em] text-ink">
             Ledgerly support <span className="text-muted">· fictional</span>
           </span>
         </div>

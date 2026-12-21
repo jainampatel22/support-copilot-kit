@@ -18,7 +18,7 @@ export default function OverviewPage() {
   useEffect(() => {
     api<SourceDoc[]>("/api/sources").then(setSources).catch(() => setSources([]));
     api<Record<string, EvalRun>>("/api/evals/latest").then(setEvals).catch(() => setEvals({}));
-    api<TraceRow[]>("/api/traces?limit=8").then(setTraces).catch(() => setTraces([]));
+    api<TraceRow[]>("/api/traces?limit=6").then(setTraces).catch(() => setTraces([]));
   }, []);
 
   const redactions = useMemo(() => {

@@ -69,10 +69,10 @@ export default function Landing() {
 
       {/* 3. hero glow sits behind nav and hero */}
       <div className="relative">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[760px]">
-          <div className="absolute left-1/2 top-[-260px] h-[620px] w-[1300px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(110,182,242,0.55),rgba(110,182,242,0.18)_60%,transparent)] blur-2xl" />
-          <div className="absolute left-1/2 top-[-200px] h-[400px] w-[760px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(245,181,68,0.95),rgba(245,181,68,0.45)_55%,transparent)] blur-3xl" />
-          <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-b from-transparent to-canvas" />
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[820px] overflow-hidden">
+          <div className="absolute left-1/2 top-[-380px] h-[900px] w-[1500px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(110,182,242,0.0)_30%,rgba(110,182,242,0.55)_62%,rgba(110,182,242,0.18)_82%,transparent)] blur-2xl" />
+          <div className="absolute left-1/2 top-[-260px] h-[560px] w-[980px] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(240,150,40,0.95),rgba(245,181,68,0.75)_45%,rgba(245,181,68,0.2)_75%,transparent)] blur-2xl" />
+          <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-b from-transparent to-canvas" />
         </div>
 
         {/* 2. nav */}
