@@ -12,6 +12,7 @@ from copilot.breaker import CHAT
 from copilot.embeddings import HashingEmbedder, get_embedder
 
 KEYS = ("OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_BASE_URL",
+        "GEMINI_API_KEY", "GEMINI_MODEL", "LIVE_REASONING_EFFORT",
         "COPILOT_MODE", "SITE_URL", "COPILOT_EMBEDDER", "LIVE_MAX_TOKENS")
 ACH = "How long do ACH payments take to clear?"
 
@@ -25,7 +26,7 @@ def env(monkeypatch):
     CHAT.state.clear()
 
 
-def stub_model(monkeypatch, reply, status=200):
+def stub_model(monkeypatch, reply, status=200, error_body=b"{}"):
     """Replace the HTTP call. reply(user_prompt) -> text. Returns the list of requests made."""
     seen = []
 
@@ -34,7 +35,7 @@ def stub_model(monkeypatch, reply, status=200):
         seen.append({"url": req.full_url, "headers": {k.lower(): v for k, v in req.header_items()},
                      "body": body, "timeout": timeout})
         if status != 200:
-            raise urllib.error.HTTPError(req.full_url, status, "boom", {}, io.BytesIO(b"{}"))
+            raise urllib.error.HTTPError(req.full_url, status, "boom", {}, io.BytesIO(error_body))
         return io.BytesIO(json.dumps({"choices": [{"message": {"content": reply(body["messages"][-1]["content"])}}]}).encode())
 
     monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
@@ -188,6 +189,78 @@ def test_provider_error_falls_back_and_pauses(env, copilot):
     assert r1["writer"]["mode"] == "fallback" and "HTTPError" in r1["writer"]["reason"]
     assert r2["writer"]["mode"] == "fallback" and "ProviderPaused" in r2["writer"]["reason"]
     assert len(seen) == 1 and "3 to 5 business days" in r1["answer"]
+
+
+# ------------------------------------------------------------ Gemini
+def test_gemini_sits_between_openrouter_and_openai(env):
+    env.setenv("OPENAI_API_KEY", "sk-test")
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    p = llm.live_provider()
+    assert (p.name, p.base_url, p.model) == ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
+                                             "gemini-3.5-flash-lite")
+    assert llm.llm_mode() == "live: gemini-3.5-flash-lite" and "gm-test" not in repr(p)
+    env.setenv("OPENROUTER_API_KEY", "sk-or-test")
+    assert llm.live_provider().name == "openrouter"
+
+
+def test_gemini_keeps_embeddings_local(env):
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    env.setenv("COPILOT_EMBEDDER", "hashing")
+    assert config.embed_mode() == "local" and isinstance(get_embedder(), HashingEmbedder)
+
+
+def test_gemini_call_shape_reasoning_effort_and_token_cap(env, copilot):
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    seen = stub_model(env, ach_reply)
+    r = copilot.ask(ACH)
+    assert r["writer"] == {"mode": "live", "provider": "gemini", "model": "gemini-3.5-flash-lite"}
+    (call,) = seen
+    assert call["url"] == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert call["headers"]["authorization"] == "Bearer gm-test"
+    assert call["body"]["reasoning_effort"] == "none" and call["body"]["max_tokens"] == 800
+
+
+def test_other_providers_get_no_reasoning_effort(env, copilot):
+    env.setenv("OPENROUTER_API_KEY", "sk-or-test")
+    seen = stub_model(env, ach_reply)
+    copilot.ask(ACH)
+    assert "reasoning_effort" not in seen[0]["body"] and seen[0]["body"]["max_tokens"] == 300
+
+
+def test_citation_before_the_full_stop_is_moved_not_rejected(env, copilot):
+    """Gemini writes "clear [1]." The marker moves after the stop; the claim is then checked as usual."""
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    stub_model(env, lambda p: f"ACH payments take 3 to 5 business days to clear [{passage_number(p, 'Timing')}].")
+    r = copilot.ask(ACH)
+    assert r["writer"]["mode"] == "live" and r["answer"].endswith("clear. [1]")
+    assert r["trace"]["composition"]["faithfulness"]["score"] == 1.0
+    assert "moved 1 citation(s) after the full stop" in r["trace"]["composition"]["notes"]
+    # moving the marker does not rescue a claim the passage does not support
+    stub_model(env, lambda p: f"ACH payments clear instantly and cost nothing [{passage_number(p, 'Timing')}].")
+    assert copilot.ask(ACH)["writer"]["reason"] == "model answer had unsupported claims"
+
+
+def test_gemini_empty_answer_falls_back_without_pausing(env, copilot):
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    seen = stub_model(env, lambda _: "")
+    r = copilot.ask(ACH)
+    assert r["writer"]["mode"] == "fallback" and r["writer"]["reason"].startswith("EmptyAnswer: empty answer")
+    assert "3 to 5 business days" in r["answer"] and CHAT.status() is None
+    copilot.ask(ACH)
+    assert len(seen) == 2
+
+
+def test_gemini_429_backs_off_for_the_delay_it_asks_for(env, copilot):
+    env.setenv("GEMINI_API_KEY", "gm-test")
+    body = json.dumps({"error": {"code": 429, "details": [{"retryDelay": "23s"}]}}).encode()
+    seen = stub_model(env, ach_reply, status=429, error_body=body)
+    r1 = copilot.ask(ACH)
+    r2 = copilot.ask(ACH)
+    assert r1["writer"]["mode"] == "fallback"
+    assert r1["writer"]["reason"] == ("ProviderRateLimited: HTTP 429 from generativelanguage.googleapis.com: "
+                                      "provider rate limit, retry in 23 s")
+    assert "ProviderPaused" in r2["writer"]["reason"] and len(seen) == 1
+    assert CHAT.state["pause_s"] == 23.0 and "3 to 5 business days" in r1["answer"]
 
 
 # ------------------------------------------------------------ cost guard

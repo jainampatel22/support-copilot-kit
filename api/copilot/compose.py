@@ -203,7 +203,7 @@ def check_faithfulness(answer: str, passages: list[str], min_overlap: float = 0.
     }
 
 
-# ------------------------------------------------------------ live mode (OpenRouter or OpenAI)
+# ------------------------------------------------------------ live mode (OpenRouter, Gemini or OpenAI)
 SYSTEM_PROMPT = (
     "You help support agents answer customer questions about a SaaS product. "
     "Use only the numbered passages. After every sentence add the passage number in square brackets, "
@@ -221,7 +221,7 @@ class ProviderPaused(RuntimeError):
 
 
 def compose_live(index: HybridIndex, query: str, hits: list[Hit]) -> Composition:
-    """A model writes the answer from numbered passages (OpenRouter or OpenAI, see llm.py).
+    """A model writes the answer from numbered passages (OpenRouter, Gemini or OpenAI, see llm.py).
     The caller runs the faithfulness check on the result and falls back when it fails."""
     provider = llm.live_provider()
     if provider is None:
@@ -234,17 +234,41 @@ def compose_live(index: HybridIndex, query: str, hits: list[Hit]) -> Composition
         text = llm.chat(provider, SYSTEM_PROMPT, f"Passages:\n{numbered}\n\nQuestion: {query}")
     except llm.LiveUnavailable:
         raise  # the cost guard said no: the provider is fine, do not pause it
-    except Exception as exc:  # network, auth, timeout, bad JSON: the provider failed, not the question
-        CHAT.failed(provider.model, exc, during="answer")
+    except llm.EmptyAnswer:
+        CHAT.ok()  # the provider works; this answer is unusable, so the extractive one is used
+        raise
+    except Exception as exc:  # network, auth, timeout, 429, bad JSON: the provider failed, not the question
+        CHAT.failed(provider.model, exc, during="answer", pause_s=getattr(exc, "retry_after", None))
         raise
     CHAT.ok()
     if any(looks_like_injection(s) for s in re.split(r"(?<=[.!?])\s+", text)) \
             and not config.bug("no-injection-filter"):
         raise ValueError("model answer repeated instruction-like text from a passage")
-    if text == "INSUFFICIENT":
+    if text.strip().rstrip(".") == "INSUFFICIENT":
         return Composition("", [], "live", notes=["model said the passages are insufficient"])
+    text, moved = normalize_citations(text)
     # Renumber to only the passages actually cited.
     used = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(sources)})
     remap = {old: new + 1 for new, old in enumerate(used)}
     text = re.sub(r"\[(\d+)\]", lambda m: f"[{remap.get(int(m.group(1)), 0)}]", text)
-    return Composition(text, [sources[n - 1] for n in used], "live")
+    comp = Composition(text, [sources[n - 1] for n in used], "live")
+    if moved:
+        comp.notes.append(f"moved {moved} citation(s) after the full stop")
+    return comp
+
+
+_CITE_BEFORE_STOP = re.compile(r"\s*((?:\[\d+\]\s*)+?)\s*([.!?])(?=\s|$)")
+
+
+def normalize_citations(text: str) -> tuple[str, int]:
+    """Gemini writes "clear [1]." where the prompt asks for "clear. [1]". Same claim, same source; only
+    the marker moves, so the faithfulness check can read it. Nothing else in the text changes."""
+    count = 0
+
+    def fix(m: re.Match) -> str:
+        nonlocal count
+        count += 1
+        marks = re.sub(r"\s+", "", m.group(1))
+        return f"{m.group(2)} {marks}"
+
+    return _CITE_BEFORE_STOP.sub(fix, text).strip(), count
