@@ -25,3 +25,4 @@ Dockerfile
 docker-compose.yml
 Makefile
 .vercel
+evals/results/live*
