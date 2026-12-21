@@ -188,7 +188,7 @@ def eval_latest() -> dict:
         p = results / f"{name}.json"
         if p.exists():
             data = json.loads(p.read_text())
-            if name not in ("latest", "blind", "regressions"):
+            if name in ("holdout", "blind-baseline"):  # only the summary is shown
                 data.pop("rows", None)
             out[name] = data
     if not out:

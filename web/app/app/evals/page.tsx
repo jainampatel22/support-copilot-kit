@@ -180,8 +180,9 @@ export default function EvalsPage() {
                 {data.bugs.rows.map((b) => (
                   <tr key={b.bug} className="border-b border-line last:border-0">
                     <td className="px-5 py-2.5 font-mono text-xs text-ink">{b.bug}</td>
-                    <td className="px-5 py-2.5">
-                      <span className={`pill ${b.result === b.expected ? "pill-ok" : "pill-bad"}`}>{b.result}</span>
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      <span className={`pill ${b.result === "PASS" ? "pill-ok" : "pill-bad"}`}>{b.result}</span>
+                      <span className="ml-2 text-[11px] text-muted">{b.result === b.expected ? "as expected" : "NOT CAUGHT"}</span>
                     </td>
                     <td className="px-5 py-2.5 font-mono text-[11px] text-body">{b.caught_by}</td>
                   </tr>

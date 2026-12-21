@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-21 10:39:26",
+  "ran_at": "2026-12-21 10:45:02",
   "engine": "demo",
   "bugs": [],
   "metrics": {
@@ -72,8 +72,8 @@
     "pii_traps": 2
   },
   "latency_ms": {
-    "p50": 4.26,
-    "p95": 4.88
+    "p50": 4.17,
+    "p95": 4.9
   },
   "customer": "ledgerly",
   "index": {

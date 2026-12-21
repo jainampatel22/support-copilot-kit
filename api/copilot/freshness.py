@@ -92,7 +92,7 @@ def _same_subject(a: str, b: str, q_terms: set[str]) -> bool:
     and units aside) overlap, and the overlap touches the question."""
     sa, sb = _subject(a), _subject(b)
     shared = sa & sb
-    return bool(sa | sb) and len(shared) / len(sa | sb) >= 0.4 and bool(shared & q_terms)
+    return bool(sa | sb) and len(shared) / len(sa | sb) > 0.5 and bool(shared & q_terms)
 
 
 def find_conflicts(query: str, hits: list[Hit]) -> list[Conflict]:

@@ -146,41 +146,6 @@ export default function OverviewPage() {
         </div>
 
         <div className="space-y-6">
-          <div className="card p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-medium">Index by source</h2>
-              <Link href="/app/sources" className="text-xs text-body hover:text-ink">
-                Sources
-              </Link>
-            </div>
-            {sources === null ? (
-              <div className="mt-4 space-y-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="skeleton h-6" />
-                ))}
-              </div>
-            ) : (
-              <ul className="mt-4 space-y-3">
-                {Object.entries(byType).map(([type, c]) => (
-                  <li key={type}>
-                    <div className="flex justify-between text-[13px]">
-                      <span className="text-ink">{SOURCE_LABEL[type] ?? type}</span>
-                      <span className="font-mono text-xs text-body">
-                        {c.docs} docs · {c.chunks} chunks
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-canvas">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-amber to-sky"
-                        style={{ width: `${(c.chunks / maxChunks) * 100}%` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
           <div className="card p-5" data-testid="feedback-panel">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-medium">Agent feedback</h2>
@@ -231,6 +196,41 @@ export default function OverviewPage() {
                 )}
                 <p className="mt-2 text-[11px] text-muted">Answers marked wrong are re-run by make eval as a regression set.</p>
               </>
+            )}
+          </div>
+
+          <div className="card p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-medium">Index by source</h2>
+              <Link href="/app/sources" className="text-xs text-body hover:text-ink">
+                Sources
+              </Link>
+            </div>
+            {sources === null ? (
+              <div className="mt-4 space-y-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="skeleton h-6" />
+                ))}
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {Object.entries(byType).map(([type, c]) => (
+                  <li key={type}>
+                    <div className="flex justify-between text-[13px]">
+                      <span className="text-ink">{SOURCE_LABEL[type] ?? type}</span>
+                      <span className="font-mono text-xs text-body">
+                        {c.docs} docs · {c.chunks} chunks
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-canvas">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber to-sky"
+                        style={{ width: `${(c.chunks / maxChunks) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
 

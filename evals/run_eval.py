@@ -319,11 +319,12 @@ def run_regressions(out_path: Path) -> int:
     for it in items:
         res = copilot.ask(it["question"])
         cited = [c["doc_id"] for c in res["citations"]]
+        changed = res["answer"].strip() != it["wrong_answer"].strip()
         if it.get("correct_source"):
-            fixed = res["decision"] == "answered" and it["correct_source"] in cited
-            rule = f"cite {it['correct_source']}"
+            fixed = changed and res["decision"] == "answered" and it["correct_source"] in cited
+            rule = f"new answer citing {it['correct_source']}"
         else:
-            fixed = res["answer"].strip() != it["wrong_answer"].strip()
+            fixed = changed
             rule = "do not repeat the wrong answer"
         rows.append({"id": it["id"], "question": it["question"], "rule": rule, "fixed": fixed,
                      "decision": res["decision"], "answer": res["answer"], "cited": cited})

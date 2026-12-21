@@ -1,5 +1,5 @@
 {
-  "ran_at": "2026-12-21 10:34:42",
+  "ran_at": "2026-12-21 10:44:58",
   "all_caught": true,
   "rows": [
     {
@@ -35,7 +35,7 @@
       "description": "customer drafts built from internal sources too",
       "result": "FAIL",
       "expected": "FAIL",
-      "caught_by": "internal_leaks_in_drafts=15"
+      "caught_by": "internal_leaks_in_drafts=13"
     }
   ]
 }
