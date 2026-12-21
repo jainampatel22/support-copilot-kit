@@ -1,5 +1,7 @@
 # support-copilot-kit
 
+**Live demo: https://support-copilot-kit.vercel.app** (dashboard at [/app](https://support-copilot-kit.vercel.app/app), API health at [support-copilot-kit-api.vercel.app/api/health](https://support-copilot-kit-api.vercel.app/api/health)). Public demo on Vercel: data resets when the server restarts.
+
 A support copilot I can deploy inside a customer's own cloud in a day, plus the evals that show it is safe to turn on.
 
 > Reference build for a fictional customer. "Ledgerly" and every article, ticket, name, email address, phone number and card number in `/fixtures` are made up. The card numbers are public test numbers.
@@ -7,6 +9,13 @@ A support copilot I can deploy inside a customer's own cloud in a day, plus the 
 ![Landing page](docs/1-landing-hero.png)
 
 ![Ask workspace: a newer help-centre article overrides an older ticket](docs/4-ask-citations.png)
+
+## What changed in v4
+
+- **Live answers through OpenRouter, optional.** With `OPENROUTER_API_KEY` set, a model (`OPENROUTER_MODEL`, default `openai/gpt-4o-mini`) writes the answer from the same numbered passages, through one OpenAI-compatible call (`api/copilot/llm.py`). `OPENAI_API_KEY` still works; OpenRouter wins when both are set. Embeddings stay local (hashing, plus the local model), because OpenRouter serves no embeddings for most models. Every check still runs on the model's text: the guard decides before any call, the faithfulness check, the injection filter, public-only citations in customer drafts, and output redaction. If one fails, the extractive answer is used and labelled.
+- **A cost guard for a public site.** Live calls only with a key; 10 calls per visitor per 10 minutes, 300 per instance per day, 300 max tokens, 8 second timeout. A refused or failed call falls back to the extractive answer with a "demo fallback" badge and the reason. The Ask page and the trace say who wrote each answer: "demo", "live: <model>" or "demo fallback (...)". No key is set on Vercel today, so the live site answers in demo mode.
+- **Vercel.** Two projects: `support-copilot-kit-api` (FastAPI on Vercel's Python runtime, entry `server.py`) and `support-copilot-kit` (Next.js from `web/`). The browser only calls `/api/*` on the web origin and a Next rewrite forwards it to the API, so there is no CORS. On Vercel the API keeps SQLite in `/tmp` and indexes the fixtures when an instance starts (0.3 s locally, including the local model). The 30 MB local model is in the upload: the function is 61.65 MB, well under the limit, so the live site runs the same engine as `make eval`.
+- **Several instances, one story.** Vercel answers one visitor from several instances, each with its own `/tmp` database. The browser keeps a short journal of what it did in this tab (questions, drafts, approvals, rejections, feedback, escalations) and sends it with each request. An instance replays the entries it has not seen through the same functions and checks, never with a model call, and ids are derived from the browser's operation id, so a draft made on one instance can be approved on another. The audit log records each replay. Off outside the public demo.
 
 ## What changed in v3
 
@@ -49,7 +58,7 @@ I added one more: the copilot never sends anything to a customer. It drafts, a p
 - **Incremental re-index.** Each document has a content hash. A re-run only re-chunks changed documents and deletes ones that disappeared. A second run over the fixtures writes 0 chunks.
 - **Hybrid retrieval.** BM25 plus embeddings, merged with reciprocal rank fusion. With `OPENAI_API_KEY` set it uses OpenAI embeddings. Without a key it uses a small feature-hashing embedder, so everything runs offline. A 30 MB local model (`potion-base-8M`, numpy on CPU) helps the guard and the sentence picker with paraphrases; without it the copilot falls back to hashing alone. If the provider fails, search drops to BM25 and answers to the extractive composer, and health says so.
 - **Answerability guard.** Before any answer is written, it checks how much of the question the top evidence covers (IDF-weighted, so a missing rare word like "PayPal" counts heavily) and how strong the best match is. Weak evidence means "I don't know, escalate". Questions that ask for a person's contact or card details are declined.
-- **Cited answers.** In demo mode the answer is extractive: it quotes the best matching sentences and cites each one. With a key, the model writes from numbered passages, and a rule-based faithfulness check runs on its output. If any claim is not supported by the passage it cites, the copilot falls back to the extractive answer.
+- **Cited answers.** In demo mode the answer is extractive: it quotes the best matching sentences and cites each one. With a key (OpenRouter or OpenAI), the model writes from numbered passages, and a rule-based faithfulness check runs on its output. If any claim is not supported by the passage it cites, the copilot falls back to the extractive answer and labels it.
 - **Draft reply mode with human approval.** The agent pastes the customer's message. The copilot redacts it, answers it and wraps the answer in a reply. The draft stays `pending_review` in the Drafts queue until an agent edits and approves it, or rejects it. There is no send endpoint in the API.
 - **Typed tools and a trace.** Each step is a typed tool call (`search_knowledge`, `check_answerability`, `compose_answer`, `create_draft_reply`, `escalate_to_tier2`) with pydantic input and output models. The UI trace panel shows the redacted query, every retrieved chunk with BM25, vector and fused scores, the guard decision with its reasons and thresholds, and latency per step.
 - **Audit log.** Every question, draft review, escalation and re-index is written to SQLite with the agent's name.
@@ -78,7 +87,7 @@ flowchart LR
   S --> G{"Answerability guard"}
   G -- "weak evidence" --> ESC["I don't know, escalate"]
   G -- "asks for personal data" --> DEC["Decline"]
-  G -- "covered" --> C["Compose cited answer"]
+  G -- "covered" --> C["Compose cited answer (extractive, or OpenRouter / OpenAI)"]
   C --> F["Faithfulness check"]
   F --> OUT["Output redaction"]
   OUT --> UI["Next.js UI"]
@@ -303,17 +312,17 @@ seeded bug check: OK, every bug was caught and the clean build passes
 
 ```
 $ make test
-........................................................................ [ 93%]
-.....                                                                    [100%]
-77 passed in 8.43s
+........................................................................ [ 71%]
+.............................                                            [100%]
+101 passed in 9.61s
 ```
 
-The tests cover redaction (including numbers that must not be redacted, and custom patterns), the HTML extractor, every connector, incremental re-index, broken sources (missing folder, bad CSV row, a page that does not load, the index kept after a bad run), freshness and conflicts, access control (drafts cite public sources only, internal evidence returned to the agent), feedback, both customer configs (invalid config fails loudly, ParcelPilot answers from its own corpus with its own rules), the guard, the faithfulness checker, the API flows and the OpenAI path with a stubbed HTTP call. v3 adds the local model loader and fallback, ops (ready, health, metrics, request ids, backup and restore, a damaged backup refused), every alert rule against the exported metrics, the drill faults (damaged database at startup and while running, half-synced source, rollback of a failed re-index, dead embedding and chat providers, vectors from another model, injection quarantine and the output filter) and the MCP server over stdio with no token, the internal token and a wrong token.
+The tests cover redaction (including numbers that must not be redacted, and custom patterns), the HTML extractor, every connector, incremental re-index, broken sources (missing folder, bad CSV row, a page that does not load, the index kept after a bad run), freshness and conflicts, access control (drafts cite public sources only, internal evidence returned to the agent), feedback, both customer configs (invalid config fails loudly, ParcelPilot answers from its own corpus with its own rules), the guard, the faithfulness checker, the API flows and the OpenAI path with a stubbed HTTP call. v3 adds the local model loader and fallback, ops (ready, health, metrics, request ids, backup and restore, a damaged backup refused), every alert rule against the exported metrics, the drill faults (damaged database at startup and while running, half-synced source, rollback of a failed re-index, dead embedding and chat providers, vectors from another model, injection quarantine and the output filter) and the MCP server over stdio with no token, the internal token and a wrong token. v4 adds the provider switch, the cost guard and every check on live text with a stubbed HTTP model (`test_llm.py`, no real calls), the Vercel startup (`test_vercel.py`) and the decision journal across instances (`test_demo_journal.py`).
 
 ### Honest caveats
 
 - I wrote the corpus, the dev set and the held-out set, and tuned thresholds and sentence scoring on the dev set. The blind set is the honest number, and it is still optimistic (see above).
-- The OpenAI mode is covered by unit tests with a stubbed response, and in the drill I ran it against dead and black-holed endpoints. I did not run it against the live API for this build, so all numbers above are demo mode.
+- The live mode (OpenRouter and OpenAI) is covered by unit tests with a stubbed response, and in the drill I ran it against dead and black-holed endpoints. I did not call a real model for this build: no key was used, and none is set on Vercel. All numbers above are demo mode.
 - The dev paraphrase set was written by me, rewording my own dev questions. It is better than nothing for paraphrase tuning and worse than real customer wording.
 - Both customers are fictional and so is every name, email, phone and card number in the fixtures.
 
@@ -345,7 +354,19 @@ cd api && ../.venv/bin/python -m copilot.cli ask "How long do ACH payments take 
 
 Screenshots are taken with headless Playwright against the running demo: `make screenshots`. The script also clicks through the main flow (landing, Open dashboard, a conflict question with its freshness note, Helpful and Wrong feedback, an unanswerable question, escalate, a draft with internal evidence, approve in the queue, overview feedback, sources, evals) and fails if any step does not show up. It copies the Ask screenshot to `web/public/product-ask.png` for the landing page preview. If you already have Chromium, set `CHROMIUM_PATH` instead of running `npx playwright install`.
 
-To use OpenAI, copy `.env.example` to `.env` and set `OPENAI_API_KEY`. `make eval` always forces demo mode so CI stays offline.
+### Live answers with OpenRouter
+
+Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` (optionally `OPENROUTER_MODEL`, default `openai/gpt-4o-mini`), then `make demo`. The sidebar shows "live: openai/gpt-4o-mini" and every answer says who wrote it. `OPENAI_API_KEY` still works the old way (OpenAI embeddings and answers). `make eval` always forces demo mode so CI stays offline.
+
+**On Vercel**, add the key to the API project (the repo root is linked to `support-copilot-kit-api`) and redeploy:
+
+```
+cd support-copilot-kit
+npx -y vercel@latest env add OPENROUTER_API_KEY production
+npx -y vercel@latest deploy --prod
+```
+
+**Set a credit limit on the OpenRouter key** in the OpenRouter dashboard. The site is public and the key is your money. The app limits itself too (10 calls per visitor per 10 minutes, 300 per instance per day, 300 max tokens, 8 second timeout; all in `.env.example`), and a question the guard escalates never reaches the model. But those counters live in each instance's memory, so the key's credit limit is the hard stop.
 
 | Screen | |
 |---|---|
@@ -431,6 +452,23 @@ get_source("runbook:refund-exceptions"), internal token: scope internal, "Refund
 
 `make mcp-test` (part of `make test`) starts the server as a subprocess, speaks JSON-RPC over stdio and calls each tool with no token, with the internal token and with a wrong one.
 
+## The public demo on Vercel
+
+Two Vercel projects deploy from this repo with the CLI. Neither stores a key.
+
+```
+cd support-copilot-kit                           API project: vercel.json uses the FastAPI preset, entry server.py
+npx -y vercel@latest deploy --prod               -> https://support-copilot-kit-api.vercel.app
+cd web                                           web project: Next.js, /api/* rewritten to the API
+npx -y vercel@latest deploy --prod               -> https://support-copilot-kit.vercel.app
+```
+
+`API_URL` on the web project overrides the API address; the default on Vercel is `https://support-copilot-kit-api.vercel.app`. On Vercel the API detects `VERCEL`, keeps SQLite at `/tmp/support-copilot-kit/ledgerly.db` and indexes the fixtures when an instance starts. The dashboard shows "Public demo: data resets when the server restarts". `.vercelignore` keeps the upload to the API code, the customer config, the fixtures, the eval result files and `models/potion-base-8M`. The model folder is gitignored, so the CLI uploads the copy `make embed-model` fetched (pinned revision, SHA-256 checked). A deploy without it still works: health then says `local_model: hashing (no model files ...)` and the answers match the "without the local model" row above.
+
+What I ran against the live URLs after the deploy:
+
+LIVE_OUTPUT_PLACEHOLDER
+
 ## Deploying at a customer
 
 **On a VM (the path I would use first).** `sudo bash deploy/install.sh` on Ubuntu 22.04 or 24.04, edit `/etc/support-copilot/copilot.env`, restart, run the smoke test. Upgrades back up the database first and roll back on their own if `/api/ready` fails. See [docs/RUNBOOK.md](docs/RUNBOOK.md).
@@ -449,7 +487,10 @@ docker compose exec api python -m copilot.cli ingest
 
 | Variable | Purpose |
 |---|---|
-| `OPENAI_API_KEY` | Empty means offline demo mode. Set it for model embeddings and model-written answers. |
+| `OPENROUTER_API_KEY` | Model-written answers through OpenRouter. Embeddings stay local. Empty (with no OpenAI key) means offline demo mode. |
+| `OPENROUTER_MODEL`, `SITE_URL` | Model id (default `openai/gpt-4o-mini`) and the `HTTP-Referer` sent to OpenRouter. |
+| `LIVE_RATE_LIMIT`, `LIVE_DAILY_CAP`, `LIVE_MAX_TOKENS`, `LIVE_TIMEOUT_S` | Cost guard for live answers: 10 per visitor per 10 min, 300 a day per process, 300 tokens, 8 s. |
+| `OPENAI_API_KEY` | OpenAI embeddings, and model-written answers when no OpenRouter key is set. |
 | `OPENAI_BASE_URL` | Any OpenAI-compatible endpoint, for example one hosted in the customer's region. |
 | `COPILOT_MODE=demo` | Force offline mode even if a key is present. |
 | `COPILOT_CUSTOMER` | Which `config/customers/<name>.yaml` to load. Default `ledgerly`. |
@@ -460,7 +501,7 @@ docker compose exec api python -m copilot.cli ingest
 | `COPILOT_EMBEDDER=hashing` | Ignore the local model (v2 behaviour). |
 | `COPILOT_BUG` | Eval demos only. Never set in production. |
 
-**Data residency.** In demo mode nothing leaves the customer's network: no model calls, no telemetry from the API. With a key, only redacted question text and redacted passages are sent to the configured endpoint. If legal wants zero egress, they keep demo mode, or point `OPENAI_BASE_URL` at a model endpoint inside their account.
+**Data residency.** In demo mode nothing leaves the customer's network: no model calls, no telemetry from the API. With a key, only redacted question text and redacted passages are sent to the configured endpoint. OpenRouter routes to third-party providers, so at a real customer I would use it only if legal accepts that, or pin a provider in their OpenRouter settings. If legal wants zero egress, they keep demo mode, or point `OPENAI_BASE_URL` at a model endpoint inside their account.
 
 **Before turning it on.** Write 40 to 50 golden questions with their support leads from real tickets, including questions the docs do not cover, and run `make eval` against their data. Then a week in shadow mode, where agents see the copilot's answer but answer as usual, and we review escalations and misses from the audit log.
 
@@ -490,3 +531,7 @@ docker compose exec api python -m copilot.cli ingest
 - Not run here: `deploy/install.sh`, the systemd units, nginx, Prometheus and the Dockerfiles (no VM and no Docker daemon on this machine). The same processes ran natively through `make deploy-local`.
 - `fastembed`/ONNX models were not an option: `onnxruntime` has no wheel for the Python 3.15 in this venv, hence the numpy static model.
 - Breaker state (provider paused) is per process. With several API workers each finds a dead provider on its own.
+- The live model path (OpenRouter and OpenAI) is tested only with a stubbed HTTP response. I did not call a real model, and no key is set on Vercel, so the public site answers in demo mode. The rate limit keys on `x-vercel-forwarded-for` / `x-forwarded-for`; I checked that in a test, not with a live key.
+- Public demo: each Vercel instance has its own `/tmp` database, rebuilt from the fixtures on a cold start (about 2 seconds on the first request to a new instance, including the index). Your own questions, drafts and approvals follow you within one browser tab through the session journal; other visitors' do not, so two visitors can see different queues and audit logs. Re-indexes are not journaled. A replayed question uses the extractive composer, so if a model wrote the original answer, the replayed draft text on another instance is the extractive one (an approval still stores the text you approved). The journal keeps the last 20 actions and at most about 6 KB, so a long session can lose its oldest actions on a fresh instance.
+- Public demo: the rate limit and daily cap are in memory per instance, so the real ceiling is the cap times the number of instances. The OpenRouter key's credit limit is the hard stop.
+- Public demo: the dashboard has no login, so anyone can approve drafts, re-index or leave feedback. All of it is fictional data and resets with the instance.
