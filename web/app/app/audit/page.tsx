@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RefreshCw, ScrollText } from "lucide-react";
+import PageHeader from "@/components/app/PageHeader";
+import { EmptyState, SkeletonRows } from "@/components/app/States";
 import { api, formatTime } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
 
 const ACTION_STYLE: Record<string, string> = {
-  ask: "bg-zinc-100 text-zinc-700",
-  draft_requested: "bg-zinc-100 text-zinc-700",
-  draft_approved: "bg-accent-100 text-accent-700",
-  draft_rejected: "bg-zinc-200 text-zinc-700",
-  escalated_to_tier2: "bg-amber-100 text-amber-800",
-  reindex: "bg-zinc-100 text-zinc-700",
+  ask: "pill-neutral",
+  draft_requested: "pill-info",
+  draft_approved: "pill-ok",
+  draft_rejected: "pill-bad",
+  escalated_to_tier2: "pill-warn",
+  reindex: "pill-neutral",
 };
 
 function summary(e: AuditEntry): string {
@@ -33,53 +36,56 @@ function summary(e: AuditEntry): string {
 }
 
 export default function AuditPage() {
-  const [rows, setRows] = useState<AuditEntry[]>([]);
+  const [rows, setRows] = useState<AuditEntry[] | null>(null);
+  const load = () => api<AuditEntry[]>("/api/audit").then(setRows).catch(() => setRows([]));
   useEffect(() => {
-    api<AuditEntry[]>("/api/audit").then(setRows);
+    load();
   }, []);
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold">Audit log</h1>
-        <p className="text-sm text-zinc-600">
-          Every question, guard decision, draft review, escalation and re-index, with who did it. Stored in SQLite next to the index.
-        </p>
+    <>
+      <PageHeader
+        title="Audit log"
+        description="Every question, guard decision, draft review, escalation and re-index, with who did it. Stored in SQLite next to the index."
+        action={
+          <button onClick={load} className="btn-secondary btn-sm">
+            <RefreshCw className="h-4 w-4" /> Refresh
+          </button>
+        }
+      />
+      <div className="card overflow-hidden">
+        {rows === null ? (
+          <SkeletonRows rows={8} cols={5} />
+        ) : rows.length === 0 ? (
+          <EmptyState icon={ScrollText}>No activity yet. Ask a question to create the first entry.</EmptyState>
+        ) : (
+          <div className="max-h-[720px] overflow-auto">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-white/95 text-left text-xs text-muted backdrop-blur">
+                <tr className="border-b border-line">
+                  <th className="px-5 py-2.5 font-normal">Time</th>
+                  <th className="px-5 py-2.5 font-normal">Actor</th>
+                  <th className="px-5 py-2.5 font-normal">Action</th>
+                  <th className="px-5 py-2.5 font-normal">Target</th>
+                  <th className="px-5 py-2.5 font-normal">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-b border-line align-top transition last:border-0 hover:bg-canvas">
+                    <td className="whitespace-nowrap px-5 py-2.5 font-mono text-xs text-body">{formatTime(r.ts)}</td>
+                    <td className="whitespace-nowrap px-5 py-2.5 text-ink">{r.actor}</td>
+                    <td className="px-5 py-2.5">
+                      <span className={`pill ${ACTION_STYLE[r.action] ?? "pill-neutral"}`}>{r.action.replaceAll("_", " ")}</span>
+                    </td>
+                    <td className="px-5 py-2.5 font-mono text-[11px] text-muted">{r.target ?? "-"}</td>
+                    <td className="px-5 py-2.5 text-xs leading-5 text-body">{summary(r)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
-        <table className="w-full text-sm">
-          <thead className="border-b border-zinc-200 text-left text-xs text-zinc-500">
-            <tr>
-              <th className="px-4 py-2 font-normal">Time</th>
-              <th className="px-4 py-2 font-normal">Actor</th>
-              <th className="px-4 py-2 font-normal">Action</th>
-              <th className="px-4 py-2 font-normal">Target</th>
-              <th className="px-4 py-2 font-normal">Detail</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-b border-zinc-100 align-top last:border-0">
-                <td className="whitespace-nowrap px-4 py-2 text-xs text-zinc-600">{formatTime(r.ts)}</td>
-                <td className="whitespace-nowrap px-4 py-2">{r.actor}</td>
-                <td className="px-4 py-2">
-                  <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${ACTION_STYLE[r.action] ?? "bg-zinc-100"}`}>
-                    {r.action.replaceAll("_", " ")}
-                  </span>
-                </td>
-                <td className="px-4 py-2 font-mono text-[11px] text-zinc-500">{r.target ?? "-"}</td>
-                <td className="px-4 py-2 text-xs text-zinc-700">{summary(r)}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-sm text-zinc-500">
-                  No activity yet. Ask a question to create the first entry.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </>
   );
 }
