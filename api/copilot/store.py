@@ -2,10 +2,13 @@
 audit log. One file, so the whole index lives wherever the customer puts it."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import time
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from .obs import log
@@ -104,8 +107,29 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return conn
 
 
+# Public demo only: the operation id the browser sent with a request (X-Demo-Op), and how many ids
+# of each prefix that request has made so far. While it is set, ids are derived from it, so any
+# serverless instance that replays the same operation writes the same trace, draft and feedback ids.
+_OP: ContextVar[tuple[str, dict[str, int]] | None] = ContextVar("demo_op", default=None)
+
+
+@contextmanager
+def ids_from_op(op_id: str | None):
+    token = _OP.set((op_id, {}) if op_id else None)
+    try:
+        yield
+    finally:
+        _OP.reset(token)
+
+
 def new_id(prefix: str) -> str:
-    return f"{prefix}_{uuid.uuid4().hex[:12]}"
+    op = _OP.get()
+    if op is None:
+        return f"{prefix}_{uuid.uuid4().hex[:12]}"
+    op_id, made = op
+    n = made.get(prefix, 0)
+    made[prefix] = n + 1
+    return f"{prefix}_{hashlib.sha256(f'{op_id}:{prefix}:{n}'.encode()).hexdigest()[:12]}"
 
 
 def audit(conn: sqlite3.Connection, actor: str, action: str, target: str | None = None, detail: dict | None = None) -> None:
