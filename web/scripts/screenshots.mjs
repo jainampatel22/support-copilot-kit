@@ -110,7 +110,8 @@ await page.locator('[data-testid="source-status"]').getByText("internal-notes").
 await page.screenshot({ path: `${OUT}/10-sources.png` });
 step("sources page shows per-source status and visibility");
 await page.goto(`${BASE}/app/evals`, { waitUntil: "networkidle" });
-await page.getByText("Blind, now", { exact: true }).waitFor();
+await page.getByText("Blind, v3", { exact: true }).waitFor();
+await page.locator('[data-testid="injection"]').waitFor();
 await page.screenshot({ path: `${OUT}/7-evals.png`, fullPage: true });
 step("evals page");
 
@@ -121,6 +122,13 @@ await page.screenshot({ path: `${OUT}/1-landing-hero.png` });
 await page.locator("#evals").scrollIntoViewIfNeeded();
 await page.locator("section#evals").screenshot({ path: `${OUT}/2-landing-evals.png` });
 step("landing hero and evals section");
+await page.locator("#operate").scrollIntoViewIfNeeded();
+await page.locator("section#operate").screenshot({ path: `${OUT}/11-landing-operate.png` });
+await page.locator("#run").scrollIntoViewIfNeeded();
+await page.getByRole("tab", { name: "Deploy" }).click();
+await page.getByText("smoke test passed").waitFor();
+await page.locator("section#run").screenshot({ path: `${OUT}/12-landing-deploy-tab.png` });
+step("landing operate section and deploy tab");
 
 // 7. Mobile landing and the mobile dashboard menu.
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
