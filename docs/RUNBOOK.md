@@ -43,10 +43,37 @@ Locally, the same production processes run with one command (this is what I veri
 make deploy-local
 ```
 
-It builds the standalone web app, starts uvicorn without reload or access log and `node server.js`, reads `deploy/copilot.env.template` (anything set in your shell wins), keeps its database in `var/deploy-local/`, backs that database up if it already exists, runs `deploy/smoke.sh`, then stays in the foreground. Ctrl-C stops both. Real output:
+It builds the standalone web app, starts uvicorn without reload or access log and `node server.js`, reads `deploy/copilot.env.template` (anything set in your shell wins), keeps its database in `var/deploy-local/`, backs that database up if it already exists, runs `deploy/smoke.sh`, then stays in the foreground. Ctrl-C stops both.
+
+Real output. This last run used `API_PORT=8302 WEB_PORT=3302` because a leftover drill process held 8301 (the script refuses a busy port and names it):
 
 ```
-SMOKE_OUTPUT
+$ make deploy-local API_PORT=8302 WEB_PORT=3302
+API_PORT=8302 WEB_PORT=3302 bash deploy/run-local.sh
+== build: python deps and the local model
+== build: web (standalone, /api proxied to http://127.0.0.1:8302)
+== env: deploy/copilot.env.template with local paths and ports; anything you set yourself wins
+== upgrade: backing up the existing database first
+backup ok: .../var/deploy-local/backups/copilot-20261221T070919Z.db {'documents': 82, 'chunks': 192, 'traces': 6, 'drafts': 2, 'feedback': 0, 'audit': 7}
+== start: API on 127.0.0.1:8302, web on 127.0.0.1:3302 (logs in .../var/deploy-local/*.log)
+smoke test: API http://127.0.0.1:8302, web http://127.0.0.1:3302
+  ok  /api/ready {"ready":true}
+  ok  /api/health status ok, db ok, "chunks":192, "embedder":"hashing-512"
+  ok  ask: answered with a citation to help:bank-transfers-ach
+  ok  ask: personal data request declined
+  ok  draft: pending_review, public citations only
+  ok  no send endpoint (404)
+  ok  /api/metrics has questions, refusals, escalations, redactions, leak blocks, feedback, index age, latency
+  ok  X-Request-ID echoed
+  ok  web / 200
+  ok  web /app 200
+  ok  web /app/ask 200
+  ok  web /app/drafts 200
+  ok  web /app/evals 200
+  ok  web proxies /api to the API
+smoke test passed
+running: dashboard http://127.0.0.1:3302/app  API http://127.0.0.1:8302/api/health (Ctrl-C stops)
+stopped
 ```
 
 ## Upgrade

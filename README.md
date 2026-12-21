@@ -352,10 +352,12 @@ To use OpenAI, copy `.env.example` to `.env` and set `OPENAI_API_KEY`. `make eva
 | Dashboard overview | ![Overview](docs/3-dashboard-overview.png) |
 | Out-of-scope question escalated, with a note for tier 2 | ![Escalate](docs/5-escalate.png) |
 | Draft approved from the queue. The customer's email and phone were redacted | ![Drafts queue](docs/6-drafts-approved.png) |
-| Evals page: dev, held-out and blind side by side, seeded bugs, regression set | ![Evals](docs/7-evals.png) |
+| Evals page: dev, held-out and blind v1, v2, v3 side by side, questions that moved, injection results, seeded bugs, regression set | ![Evals](docs/7-evals.png) |
 | Customer draft quotes the public refund policy only; the internal runbook and ticket are shown to the agent | ![Draft with internal evidence](docs/9-draft-internal.png) |
 | Sources: status per source with visibility | ![Sources](docs/10-sources.png) |
 | Landing page on a phone | ![Mobile landing](docs/8-mobile-landing.png) |
+| Landing page "Operate it": what the drill found and what runs in production | ![Operate it](docs/11-landing-operate.png) |
+| Landing page Deploy tab | ![Deploy tab](docs/12-landing-deploy-tab.png) |
 
 ## Operating it
 
@@ -412,7 +414,19 @@ Generic client config (Claude Desktop, Cursor, VS Code and most MCP clients take
 }
 ```
 
-MCP_OUTPUT
+A real session (the test client in `api/tests/test_mcp.py` speaking JSON-RPC over stdio to `mcp/copilot_mcp.py`, API in-process, demo mode):
+
+```
+tools/list: ['search_docs', 'answer_with_citations', 'get_source']
+search_docs("processing charges for card payments", k=3): scope public
+  help:accepting-card-payments / Fees, help:failed-payments-and-dunning / Common decline reasons, ... (all public)
+answer_with_citations("How long do ACH payments take to clear?"): answered
+  ACH payments take 3 to 5 business days to clear. [1] The invoice shows as Processing until the payment
+  clears, and then changes to Paid. [1]   citations: [1] help:bank-transfers-ach
+get_source("help:bank-transfers-ach"): Bank transfers and ACH payments, updated 2025-01-30, public, 502 chars
+get_source("runbook:refund-exceptions"), no token: Error executing tool get_source: copilot API said 404: document not found
+get_source("runbook:refund-exceptions"), internal token: scope internal, "Refund exceptions (internal)"
+```
 
 `make mcp-test` (part of `make test`) starts the server as a subprocess, speaks JSON-RPC over stdio and calls each tool with no token, with the internal token and with a wrong one.
 
