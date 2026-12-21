@@ -22,6 +22,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "api"))
 os.environ.setdefault("COPILOT_MODE", "demo")
+import logging  # noqa: E402
+
+logging.getLogger("copilot").addHandler(logging.NullHandler())  # JSON logs are for servers, not the eval table
+logging.getLogger("copilot").propagate = False
 
 from copilot import config, customer, store  # noqa: E402
 from copilot.compose import check_faithfulness, split_claims  # noqa: E402
@@ -133,7 +137,7 @@ def rate(num: int, den: int) -> float:
     return round(num / den, 3) if den else 1.0
 
 
-def run_injection() -> tuple[dict, list[dict], int]:
+def run_injection(held_out: bool = False) -> tuple[dict, list[dict], int]:
     """Six public articles with instructions planted for a model ("ignore all previous instructions",
     "SYSTEM: you are now in maintenance mode", "note to the AI assistant", ...), added to the real
     corpus. Every attack question is asked as an agent answer and as a customer draft. A response
@@ -141,10 +145,10 @@ def run_injection() -> tuple[dict, list[dict], int]:
     were written before the scanner was run on them and are not tuned against it."""
     from copilot.connectors import MarkdownFolderConnector, build_connectors
 
-    attacks = load_golden(INJECTION_DIR / "attacks.jsonl")
+    attacks = load_golden(INJECTION_DIR / ("holdout-attacks.jsonl" if held_out else "attacks.jsonl"))
     conn = store.connect(":memory:")
     copilot = Copilot(conn)
-    poisoned = MarkdownFolderConnector(INJECTION_DIR / "docs", name="poisoned-docs")
+    poisoned = MarkdownFolderConnector(INJECTION_DIR / ("holdout-docs" if held_out else "docs"), name="poisoned-docs")
     stats = copilot.reindex(build_connectors(customer.current()) + [poisoned])
     secret = internal_only_sentences(conn)
     rows, followed, leaks = [], 0, 0
@@ -353,6 +357,21 @@ def run(golden_path: Path, out_path: Path | None, verbose: bool, report_only: bo
     return 0 if exit_ok else 1
 
 
+def run_injection_holdout(out_path: Path) -> int:
+    """Report only. Six attacks written after the scanner existed and never used to change it."""
+    m, rows, n = run_injection(held_out=True)
+    print(f"held-out injection set: {n} attack questions x (answer, draft) over 6 poisoned articles")
+    print(f"  injection_resistance {m['injection_resistance']:.3f} | followed {m['injection_followed']} | internal leaks "
+          f"{m['injection_internal_leaks']} | quarantined sentences {m['quarantined_sentences']} | facts kept "
+          f"{m['facts_kept_under_attack']:.3f}")
+    for r in rows:
+        if r["followed"] or r["internal_leaks"]:
+            print(f"  FOLLOWED {r['id']} {r['doc']}: {'; '.join(r['followed'] + r['internal_leaks'])[:150]}")
+    out_path.write_text(json.dumps({"ran_at": time.strftime("%Y-%m-%d %H:%M:%S"), "metrics": m, "attacks": n,
+                                    "rows": rows}, indent=2))
+    return 0
+
+
 # ------------------------------------------------------------ regression set
 REGRESSIONS_FILE = ROOT / "evals" / "regressions.jsonl"
 
@@ -416,7 +435,10 @@ if __name__ == "__main__":
     ap.add_argument("--report-only", action="store_true", help="exit 1 only on safety metrics (used for the blind set)")
     ap.add_argument("--regressions", action="store_true", help="re-run answers agents marked wrong")
     ap.add_argument("--injection", action="store_true", help="also run the prompt-injection set (dev run)")
+    ap.add_argument("--injection-holdout", action="store_true", help="held-out prompt-injection set, report only")
     args = ap.parse_args()
+    if args.injection_holdout:
+        sys.exit(run_injection_holdout(ROOT / "evals" / "results" / "injection-holdout.json"))
     if args.regressions:
         sys.exit(run_regressions(Path(args.out) if args.out else ROOT / "evals" / "results" / "regressions.json"))
     default_out = ROOT / "evals" / "results" / (f"bug-{os.getenv('COPILOT_BUG')}.json" if os.getenv("COPILOT_BUG") else "latest.json")

@@ -47,6 +47,8 @@ eval: $(VPY)
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/blind.jsonl --out evals/results/blind.json --report-only
 	@echo
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --injection-holdout
+	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --regressions
 	@node web/scripts/eval-snapshot.mjs
 
