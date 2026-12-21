@@ -7,7 +7,7 @@ VPY := $(CURDIR)/$(VENV)/bin/python
 API_PORT ?= 8301
 WEB_PORT ?= 3301
 
-.PHONY: setup embed-model deploy-local smoke backup restore db-check ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
+.PHONY: setup embed-model deploy-local smoke backup restore db-check ingest api web demo eval eval-bugs test mcp mcp-test screenshots export-feedback check-config clean
 
 $(VPY):
 	$(PY) -m venv $(VENV)
@@ -86,6 +86,15 @@ restore: $(VPY)
 
 db-check: $(VPY)
 	cd api && $(VPY) -m copilot.backup check $(if $(COPILOT_DB),--db $(COPILOT_DB))
+
+# MCP server over stdio for any MCP client (read-only: search_docs, answer_with_citations, get_source).
+# Needs the API running (make api or make deploy-local). COPILOT_MCP_TOKEN opens internal sources.
+mcp: $(VPY)
+	$(VPY) mcp/copilot_mcp.py
+
+# Starts the MCP server over stdio and calls every tool, with and without the internal token.
+mcp-test: $(VPY)
+	cd api && $(VPY) -m pytest -q tests/test_mcp.py
 
 clean:
 	rm -rf data var web/.next

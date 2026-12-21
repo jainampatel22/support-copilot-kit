@@ -85,6 +85,7 @@ build_release() {
   python3 -m venv "$REL/.venv"
   "$REL/.venv/bin/pip" install -q -r "$REL/api/requirements.txt"
   "$REL/.venv/bin/pip" install -q -r "$REL/api/requirements-embed.txt" || log "numpy not installed: hashing embedder only"
+  "$REL/.venv/bin/pip" install -q -r "$REL/mcp/requirements.txt" || log "mcp SDK not installed: MCP server unavailable, API unaffected"
   # Reuse the model from the live release (no download on upgrade), else fetch it once, checksum-pinned.
   if [ -d "$APP/current/models" ]; then cp -r "$APP/current/models" "$REL/models"; fi
   "$REL/.venv/bin/python" "$REL/scripts/fetch_model.py" || log "model not downloaded: hashing embedder only"
