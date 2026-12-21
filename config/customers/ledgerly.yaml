@@ -34,7 +34,8 @@ redaction:
       placeholder: '[ACCOUNT_ID]'
 
 guard:
-  min_coverage: 0.6
+  # Set on the dev sets (golden + dev-paraphrase) only. 0.6 before v3.
+  min_coverage: 0.55
   min_top_bm25: 4.0
 
 escalation:

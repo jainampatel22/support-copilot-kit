@@ -6,7 +6,14 @@ Signals:
   the top evidence. A rare term that is missing (for example "payroll") pulls
   coverage down hard, which is what we want for out-of-scope questions.
 - top_bm25: lexical strength of the best chunk.
-The thresholds were set on the fixture corpus and are listed in the trace."""
+
+A word the corpus never uses gets the highest IDF, which is right for
+"PayPal" and wrong for "kick in" or "whole year". When the local embedding
+model is installed, such a word is weighted by how rare it is in general
+English (see StaticEmbedder.rarity), so everyday words count less and
+specific ones still count in full. Names (capitalised mid-sentence, like
+"Venmo" or "iPhone") always keep full weight.
+The thresholds were set on the dev sets only and are listed in the trace."""
 from __future__ import annotations
 
 import re
@@ -15,10 +22,12 @@ from dataclasses import dataclass, field
 from . import config, customer
 from .retrieval import Hit, HybridIndex
 from .glossary import matched
-from .text import INTENT_TERMS, tokens
+from .text import INTENT_TERMS, stem, tokens, words
 
 INTENT_WEIGHT = 0.2
 EVIDENCE_K = 3
+# Rarity (0..1) below which an unseen everyday word gets the lowest weight, and above which it counts in full.
+COMMON_LOW, COMMON_HIGH, COMMON_FLOOR = 0.02, 0.6, 0.2
 # min_coverage and min_top_bm25 come from the customer config (guard section).
 
 
@@ -51,6 +60,26 @@ def term_in(term: str, toks: set[str]) -> bool:
             if len(t) >= 5 and (t.startswith(term[:5]) and (t.startswith(term) or term.startswith(t))):
                 return True
     return False
+
+
+def names_in(query: str) -> set[str]:
+    """Stemmed tokens of words that look like names: capitalised after the
+    first word ("PayPal", "Shopify"), mixed case ("iPhone") or an acronym ("SLA")."""
+    out: set[str] = set()
+    for i, m in enumerate(re.finditer(r"[A-Za-z][\w.-]*", query)):
+        w = m.group(0)
+        if (i > 0 and w[0].isupper()) or re.search(r"[a-z][A-Z]", w) or (w.isupper() and len(w) > 1):
+            out.update(tokens(w))
+    return out
+
+
+def unseen_word_factor(index: HybridIndex, term: str, surface: str, names: set[str]) -> float:
+    """1.0 unless the term is an everyday word the corpus never uses (see module docstring)."""
+    model = index.word_model
+    if model is None or index.df.get(term, 0) or term in names:
+        return 1.0
+    r = model.rarity(surface)
+    return min(1.0, max(COMMON_FLOOR, (r - COMMON_LOW) / (COMMON_HIGH - COMMON_LOW)))
 
 
 def _glossary_covered(query: str, ev_toks: set[str]) -> set[str]:
@@ -103,8 +132,12 @@ def check(index: HybridIndex, query: str, hits: list[Hit]) -> GuardDecision:
     covered = [t for t in q_terms if term_in(t, ev_toks) or t in syn_covered]
     missing = [t for t in q_terms if t not in covered]
 
+    names = names_in(query)
+    surface = {stem(w): w for w in words(query)}
+
     def weight(t: str) -> float:
-        return index.idf(t) * (INTENT_WEIGHT if t in INTENT_TERMS else 1.0)
+        intent = INTENT_WEIGHT if t in INTENT_TERMS else 1.0
+        return index.idf(t) * intent * unseen_word_factor(index, t, surface.get(t, t), names)
 
     total = sum(weight(t) for t in q_terms) or 1.0
     coverage = sum(weight(t) for t in covered) / total if q_terms else 0.0
