@@ -32,6 +32,7 @@ import Architecture from "@/components/landing/Architecture";
 import { EVAL_SNAPSHOT as E } from "@/lib/evalSnapshot";
 
 const GITHUB = "https://github.com/jainampatel22";
+const LIVE_DEMO = "https://support-copilot-kit.vercel.app";
 const LINKEDIN = "https://www.linkedin.com/in/pateljainam";
 
 const STACK = [
@@ -44,7 +45,7 @@ const STACK = [
   "SQLite",
   "BM25",
   "Reciprocal rank fusion",
-  "OpenAI (optional)",
+  "OpenRouter or OpenAI (optional)",
   "pytest",
   "Playwright",
   "Docker Compose",
@@ -68,6 +69,10 @@ export default function Landing() {
       {/* 1. announcement bar */}
       <div className="relative z-20 border-b border-line bg-white/80 px-4 py-2 text-center text-[13px] text-body backdrop-blur">
         Reference build for a fictional customer <span className="text-muted">·</span> runs offline in demo mode{" "}
+        <span className="text-muted">·</span>{" "}
+        <a href={LIVE_DEMO} className="font-medium text-ink underline decoration-amber decoration-2 underline-offset-4">
+          Live demo
+        </a>{" "}
         <span className="text-muted">·</span>{" "}
         <a href="#evals" className="font-medium text-ink underline decoration-sky decoration-2 underline-offset-4">
           See the evals
@@ -565,8 +570,9 @@ export default function Landing() {
             </h2>
             <p className="mt-4 text-base leading-7 text-body">
               Demo mode uses a hashing embedder, a 30 MB local model on CPU and extractive answers, so it runs with no network and the
-              evals run in CI. Without the model it falls back to hashing alone. Set OPENAI_API_KEY to use model embeddings and
-              model-written answers.
+              evals run in CI. Without the model it falls back to hashing alone. Set OPENROUTER_API_KEY (or OPENAI_API_KEY) and a
+              model writes the answer from the same cited passages; the faithfulness, injection and public-only checks still run on
+              it, and a failed check falls back to the extractive answer with a label.
             </p>
             <ul className="mt-6 space-y-2 text-sm text-body">
               {["Python 3.11+ and Node 22+", "API on 127.0.0.1:8301, UI on localhost:3301", "Docker Compose for the customer's own cloud"].map((t) => (
@@ -610,6 +616,17 @@ export default function Landing() {
                     { text: "On an Ubuntu VM: sudo bash deploy/install.sh", kind: "note" },
                     { text: "Bad release: sudo bash deploy/install.sh rollback", kind: "note" },
                     { text: "Bad data: make restore FILE=<backup>, see docs/RUNBOOK.md", kind: "note" },
+                  ],
+                },
+                {
+                  label: "Vercel",
+                  lines: [
+                    { text: "npx -y vercel@latest deploy --prod" },
+                    { text: "API  https://support-copilot-kit-api.vercel.app/api/ready", kind: "out" },
+                    { text: "cd web && npx -y vercel@latest deploy --prod" },
+                    { text: "Web  https://support-copilot-kit.vercel.app, /api/* rewritten to the API", kind: "out" },
+                    { text: "Public demo: SQLite in /tmp, fixtures indexed on every cold start", kind: "note" },
+                    { text: "Live answers: vercel env add OPENROUTER_API_KEY production", kind: "note" },
                   ],
                 },
                 {
@@ -676,6 +693,9 @@ export default function Landing() {
             <p className="mt-1 text-xs text-muted">Fictional customer. No real data.</p>
           </div>
           <div className="flex items-center gap-2">
+            <a href={LIVE_DEMO} className="btn-secondary btn-sm">
+              Live demo <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
             <a href={LINKEDIN} target="_blank" rel="noreferrer" className="btn-secondary btn-sm">
               LinkedIn <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
