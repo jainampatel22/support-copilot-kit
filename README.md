@@ -467,7 +467,35 @@ npx -y vercel@latest deploy --prod               -> https://support-copilot-kit.
 
 What I ran against the live URLs after the deploy:
 
-LIVE_OUTPUT_PLACEHOLDER
+```
+$ curl -s https://support-copilot-kit-api.vercel.app/api/health
+{"status": "ok", "llm_mode": "demo", "public_demo": true, "documents": 82, "chunks": 192,
+ "embedder": "hashing-512", "local_model": "potion-base-8M (guard word weights, sentence scoring)"}   (0.63 s)
+$ curl -s https://support-copilot-kit-api.vercel.app/api/ready
+{"ready":true}
+$ curl -s -X POST https://support-copilot-kit.vercel.app/api/ask   (through the web's /api rewrite)
+  -d '{"question":"How long do ACH payments take to clear?"}'
+answered | writer demo | ACH payments take 3 to 5 business days to clear. [1] The invoice shows as Processing
+until the payment clears, and then changes to Paid. [1] | cites [(1, 'help:bank-transfers-ach', 'updated 2025-01-30')]
+$ curl -s -X POST https://support-copilot-kit.vercel.app/api/ask -d '{"question":"Can my clients pay invoices with PayPal?"}'
+escalate | writer none | I don't know. The Ledgerly sources do not cover this well enough to answer safely.
+Escalate to tier 2 (billing and integrations). | ['evidence covers 43% of the question terms (need 55%)']
+GET / 200, /app 200, /app/ask 200, /app/drafts 200
+
+$ cd web && WEB_URL=https://support-copilot-kit.vercel.app node scripts/verify-live.mjs
+ok  landing https://support-copilot-kit.vercel.app/ (support-copilot-kit)
+ok  dashboard: mode badge "Demo mode · offline", public demo note shown
+ok  answer: "ACH payments take 3 to 5 business days to clear. 1 The invoice shows as Processing until the payment clears, a" (written by: demo (extractive))
+ok  citation [1] opens "Bank transfers and ACH payments", highlighted: "ACH payments take 3 to 5 business days to clear."
+ok  unanswerable question escalated: "Queued for tier 2 (billing and integrations) as esc_acf3d91cfc17, with this trace attached."
+ok  draft written (trace tr_97b65945280d), no customer email or workspace id in it
+ok  draft approved
+ok  Drafts queue shows the draft approved by "Live check 08:40:13"
+ok  audit log has the approval by "Live check 08:40:13" (demo replay rows on this instance: 0)
+live check passed
+```
+
+To check the journal on the live site without waiting for Vercel to switch instances, I sent one request the way a fresh instance would see it: an approve for a draft id it had never created, with a journal holding only the draft request. The instance replayed the draft (same derived id) and approved it: `POST /api/drafts/dr_85077ea2e8e0/approve -> dr_85077ea2e8e0 approved`.
 
 ## Deploying at a customer
 
