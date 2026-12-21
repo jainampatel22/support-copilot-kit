@@ -17,7 +17,7 @@ export default function AnswerText({
   const parts = text.split(/(\[\d+\])/g);
   let lastClaim = "";
   return (
-    <p className="leading-7 text-zinc-800">
+    <p className="leading-7 text-ink">
       {parts.map((part, i) => {
         const m = part.match(/^\[(\d+)\]$/);
         if (!m) {
@@ -34,7 +34,7 @@ export default function AnswerText({
             disabled={!valid}
             onClick={() => onSelect(n, claim)}
             title={valid ? `${citations[n - 1].title} / ${citations[n - 1].section || "Overview"}` : "invalid citation"}
-            className={`mx-0.5 inline-flex h-5 min-w-5 -translate-y-0.5 items-center justify-center rounded px-1 align-middle text-[11px] font-semibold ${
+            className={`mx-0.5 inline-flex h-5 min-w-5 -translate-y-0.5 items-center justify-center rounded-md px-1 align-middle text-[11px] font-semibold ${
               selected === n ? "bg-accent-600 text-white" : "bg-accent-100 text-accent-700 hover:bg-accent-600 hover:text-white"
             }`}
           >

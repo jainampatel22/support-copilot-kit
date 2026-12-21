@@ -6,8 +6,8 @@ import type { AskResult } from "@/lib/types";
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-4 py-1 text-xs">
-      <span className="text-zinc-500">{k}</span>
-      <span className="text-right font-mono text-zinc-800">{v}</span>
+      <span className="text-muted">{k}</span>
+      <span className="text-right font-mono text-ink">{v}</span>
     </div>
   );
 }
@@ -18,28 +18,28 @@ export default function TracePanel({ result }: { result: AskResult }) {
   const cited = new Set(result.citations.map((c) => c.chunk_id));
   const redacted = Object.entries(t.query_redactions).filter(([, n]) => n > 0);
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white text-sm">
-      <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
-        <h3 className="font-medium">Trace</h3>
-        <span className="font-mono text-[11px] text-zinc-500">{result.trace_id}</span>
+    <div className="card overflow-hidden text-sm">
+      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <h3 className="font-medium text-ink">Trace</h3>
+        <span className="font-mono text-[11px] text-muted">{result.trace_id}</span>
       </div>
 
-      <section className="border-b border-zinc-100 px-4 py-3">
-        <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Query</h4>
-        <p className="rounded bg-zinc-50 px-2 py-1.5 font-mono text-xs text-zinc-800">{t.query}</p>
+      <section className="border-b border-line px-5 py-4">
+        <h4 className="mb-1 eyebrow text-[10px]">Query</h4>
+        <p className="rounded bg-canvas px-2 py-1.5 font-mono text-xs text-ink">{t.query}</p>
         {redacted.length > 0 && (
-          <p className="mt-1 text-xs text-zinc-500">
+          <p className="mt-1 text-xs text-muted">
             Redacted before search and logging: {redacted.map(([k, n]) => `${n} ${k}`).join(", ")}
           </p>
         )}
       </section>
 
-      <section className="border-b border-zinc-100 px-4 py-3">
-        <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Guard decision</h4>
+      <section className="border-b border-line px-5 py-4">
+        <h4 className="mb-1 eyebrow text-[10px]">Guard decision</h4>
         <div className="mb-2 flex items-center gap-2">
           <span
             className={`rounded px-2 py-0.5 text-xs font-medium ${
-              result.decision === "answered" ? "bg-accent-100 text-accent-700" : "bg-amber-100 text-amber-800"
+              result.decision === "answered" ? "bg-accent-100 text-accent-700" : "bg-amber-soft text-amber-ink"
             }`}
           >
             {result.decision === "answered" ? "Answer" : result.decision === "declined" ? "Decline" : "Escalate"}
@@ -50,7 +50,7 @@ export default function TracePanel({ result }: { result: AskResult }) {
         <Row k="Best BM25" v={`${g.top_bm25} (min ${g.thresholds.min_top_bm25})`} />
         <Row k="Confidence" v={`${Math.round(result.confidence * 100)}% (${result.confidence_label})`} />
         {g.missing_terms.length > 0 && <Row k="Missing terms" v={g.missing_terms.join(", ")} />}
-        <ul className="mt-1 list-disc pl-4 text-xs text-zinc-600">
+        <ul className="mt-1 list-disc pl-4 text-xs text-body">
           {g.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
@@ -64,11 +64,11 @@ export default function TracePanel({ result }: { result: AskResult }) {
         {t.composition.method && <Row k="Composer" v={t.composition.method} />}
       </section>
 
-      <section className="border-b border-zinc-100 px-4 py-3">
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Retrieved chunks</h4>
+      <section className="border-b border-line px-5 py-4">
+        <h4 className="mb-2 eyebrow text-[10px]">Retrieved chunks</h4>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-zinc-500">
+            <thead className="text-left text-muted">
               <tr>
                 <th className="py-1 pr-2 font-normal">#</th>
                 <th className="py-1 pr-2 font-normal">Chunk</th>
@@ -79,26 +79,26 @@ export default function TracePanel({ result }: { result: AskResult }) {
             </thead>
             <tbody>
               {t.retrieved.map((h, i) => (
-                <tr key={h.chunk_id} className="border-t border-zinc-100 align-top">
-                  <td className="py-1.5 pr-2 text-zinc-500">{i + 1}</td>
+                <tr key={h.chunk_id} className="border-t border-line align-top">
+                  <td className="py-1.5 pr-2 text-muted">{i + 1}</td>
                   <td className="py-1.5 pr-2">
-                    <div className="font-medium text-zinc-800">
+                    <div className="font-medium text-ink">
                       {h.title}
                       {cited.has(h.chunk_id) && (
                         <span className="ml-1 rounded bg-accent-100 px-1 text-[10px] text-accent-700">cited</span>
                       )}
                     </div>
-                    <div className="text-zinc-500">
+                    <div className="text-muted">
                       {SOURCE_LABEL[h.source_type]} / {h.section || "Overview"}
                     </div>
                   </td>
                   <td className="py-1.5 pr-2 text-right font-mono">
                     {h.bm25.toFixed(2)}
-                    <div className="text-zinc-400">#{h.bm25_rank ?? "-"}</div>
+                    <div className="text-muted">#{h.bm25_rank ?? "-"}</div>
                   </td>
                   <td className="py-1.5 pr-2 text-right font-mono">
                     {h.vector.toFixed(3)}
-                    <div className="text-zinc-400">#{h.vector_rank ?? "-"}</div>
+                    <div className="text-muted">#{h.vector_rank ?? "-"}</div>
                   </td>
                   <td className="py-1.5 text-right font-mono">{h.fused.toFixed(4)}</td>
                 </tr>
@@ -108,12 +108,12 @@ export default function TracePanel({ result }: { result: AskResult }) {
         </div>
       </section>
 
-      <section className="px-4 py-3">
-        <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Tool calls and latency</h4>
+      <section className="px-5 py-4">
+        <h4 className="mb-1 eyebrow text-[10px]">Tool calls and latency</h4>
         {t.steps.map((s) => (
           <Row key={s.tool} k={s.tool} v={`${s.ms.toFixed(1)} ms`} />
         ))}
-        <div className="mt-1 border-t border-zinc-100 pt-1">
+        <div className="mt-1 border-t border-line pt-1">
           <Row k="Total" v={`${t.latency_ms.total.toFixed(1)} ms`} />
         </div>
       </section>
