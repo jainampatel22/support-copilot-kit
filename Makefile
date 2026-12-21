@@ -35,6 +35,8 @@ eval: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/holdout.jsonl --out evals/results/holdout.json
+	@echo
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/blind.jsonl --out evals/results/blind.json --report-only
 
 eval-bugs: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/seeded_bugs.py
