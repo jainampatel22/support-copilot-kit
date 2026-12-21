@@ -7,7 +7,7 @@ import sqlite3
 from collections import Counter
 from dataclasses import dataclass
 
-from .embeddings import cosine, get_embedder, unpack
+from .embeddings import cosine, get_embedder, unpack, word_model
 from .glossary import expand
 from .text import tokens
 
@@ -89,6 +89,8 @@ class HybridIndex:
         for c in self.chunks:
             self.df.update(set(c.toks))
         self.embedder = get_embedder()
+        # Local model for word-level signals (guard weighting, sentence scoring). None if not installed.
+        self.word_model = word_model()
 
     def idf(self, term: str) -> float:
         df = self.df.get(term, 0)
