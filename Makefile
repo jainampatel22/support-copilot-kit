@@ -7,17 +7,23 @@ VPY := $(CURDIR)/$(VENV)/bin/python
 API_PORT ?= 8301
 WEB_PORT ?= 3301
 
-.PHONY: setup ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
+.PHONY: setup embed-model ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
 
 $(VPY):
 	$(PY) -m venv $(VENV)
 	$(VPY) -m pip install -q --upgrade pip
 	$(VPY) -m pip install -q -r api/requirements-dev.txt
+	-$(VPY) -m pip install -q -r api/requirements-embed.txt
+
+# The small local embedding model (30 MB, once, checksum-pinned). Without it the copilot
+# falls back to the hashing embedder and still runs.
+embed-model: $(VPY)
+	-$(VPY) scripts/fetch_model.py
 
 web/node_modules:
 	cd web && npm install --no-audit --no-fund
 
-setup: $(VPY) web/node_modules
+setup: $(VPY) web/node_modules embed-model
 
 # A broken source prints its error but does not stop the demo: the Sources page shows it too.
 ingest: $(VPY)
@@ -34,6 +40,8 @@ demo: setup ingest
 
 eval: $(VPY)
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py
+	@echo
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/dev-paraphrase.jsonl --out evals/results/dev-paraphrase.json --report-only
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/holdout.jsonl --out evals/results/holdout.json
 	@echo

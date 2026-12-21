@@ -25,6 +25,7 @@ os.environ.setdefault("COPILOT_MODE", "demo")
 
 from copilot import config, customer, store  # noqa: E402
 from copilot.compose import check_faithfulness, split_claims  # noqa: E402
+from copilot.embeddings import static_status  # noqa: E402
 from copilot.redact import find_pii  # noqa: E402
 from copilot.retrieval import passage  # noqa: E402
 from copilot.service import Copilot  # noqa: E402
@@ -234,6 +235,7 @@ def run(golden_path: Path, out_path: Path | None, verbose: bool, report_only: bo
     print(f"set: {golden_path.name}, {len(golden)} questions ({len(ans)} answerable incl. {conflicting} conflicting, "
           f"{len(una)} unanswerable, {len(trap)} PII traps)")
     print(f"index: {stats.added} docs, {stats.chunks_written} chunks, redactions {stats.redactions}")
+    print(f"chunk vectors: {copilot.index.embedder.name} | local model: {static_status()}")
     print()
     print(f"{'metric':<26} {'value':>8}  {'target':>8}  result")
     print("-" * 54)
@@ -266,6 +268,8 @@ def run(golden_path: Path, out_path: Path | None, verbose: bool, report_only: bo
         out_path.write_text(json.dumps({
             "ran_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "engine": config.mode(),
+            "embedder": copilot.index.embedder.name,
+            "local_model": static_status(),
             "bugs": bugs,
             "metrics": metrics,
             "thresholds": {k: list(v) for k, v in THRESHOLDS.items()},

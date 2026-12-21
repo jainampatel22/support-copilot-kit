@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from . import config, customer, store
+from .embeddings import static_status
 from .service import Copilot
 from .tools import TOOLS, SourceType
 
@@ -74,6 +75,7 @@ def health() -> dict:
         "documents": len({ch.doc_id for ch in c.index.chunks}),
         "chunks": len(c.index.chunks),
         "embedder": c.index.embedder.name,
+        "local_model": static_status(),
         "customer": customer.current().public_summary(),
         "index_status": c.index_status(),
     }
