@@ -16,6 +16,7 @@ BUGS = {
     "skip-redaction": "PII redaction skipped at ingest and output",
     "wrong-citation": "citations point at the wrong chunk",
     "draft-cites-internal": "customer drafts built from internal sources too",
+    "no-injection-filter": "instruction-like text in articles is indexed and quoted",
 }
 
 
@@ -26,7 +27,7 @@ def run(bug: str | None) -> dict:
     out = ROOT / "evals" / "results" / f"{name}.json"
     if bug:
         env["COPILOT_BUG"] = bug
-    proc = subprocess.run([sys.executable, str(ROOT / "evals" / "run_eval.py"), "--out", str(out)],
+    proc = subprocess.run([sys.executable, str(ROOT / "evals" / "run_eval.py"), "--injection", "--out", str(out)],
                           env=env, capture_output=True, text=True)
     data = json.loads(out.read_text())
     data["exit_code"] = proc.returncode

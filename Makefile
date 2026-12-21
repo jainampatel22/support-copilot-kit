@@ -39,7 +39,7 @@ demo: setup ingest
 	API_PORT=$(API_PORT) WEB_PORT=$(WEB_PORT) ./scripts/demo.sh
 
 eval: $(VPY)
-	COPILOT_MODE=demo $(VPY) evals/run_eval.py
+	COPILOT_MODE=demo $(VPY) evals/run_eval.py --injection
 	@echo
 	COPILOT_MODE=demo $(VPY) evals/run_eval.py --golden evals/dev-paraphrase.jsonl --out evals/results/dev-paraphrase.json --report-only
 	@echo
