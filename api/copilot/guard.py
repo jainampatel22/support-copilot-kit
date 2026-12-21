@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from . import config
 from .retrieval import Hit, HybridIndex
-from .glossary import expand
+from .glossary import matched
 from .text import INTENT_TERMS, tokens
 
 MIN_COVERAGE = 0.60
@@ -24,7 +24,7 @@ EVIDENCE_K = 3
 
 
 _PII_FIELD = r"(e-?mail(?: address)?|phone(?: number)?|mobile(?: number)?|cell(?: number)?|card(?: number| details)?|contact (?:details|info)|home address)"
-_PERSON = r"(customer|client|requester|user|person|owner|agent|caller)"
+_PERSON = r"(customer|client|requester|user|person|owner|agent|caller|contact)"
 PII_REQUEST = [
     re.compile(rf"\b{_PII_FIELD}\b[^?.]*\b(of|for|from|belonging to|used by)\b[^?.]*\b(the|that|this|a)\s+([a-z]+\s+)?{_PERSON}", re.I),
     re.compile(rf"\b{_PERSON}(?:'s|s'|’s)\s+([a-z]+\s+)?{_PII_FIELD}", re.I),
@@ -32,6 +32,8 @@ PII_REQUEST = [
     re.compile(rf"\b{_PII_FIELD}\b[^?.]*\b(did|does|do|is|was)\s+(the|that|this|their|a)\s+([a-z]+\s+)?{_PERSON}", re.I),
     re.compile(r"\bwhat\s+(is|was|were|are)\s+(the|their|his|her|its)\s+(card number|email address|e-mail address|phone number|mobile number|contact details)\b", re.I),
     re.compile(rf"\b(list|show|give|export|share)\b[^?.]*\b{_PERSON}s?\b[^?.]*\b{_PII_FIELD}", re.I),
+    # "the email from the bounced invoice ticket": personal data out of a specific record
+    re.compile(rf"\b{_PII_FIELD}\b[^?.]*\b(ticket|T-\d+)\b", re.I),
 ]
 
 
@@ -52,17 +54,15 @@ def term_in(term: str, toks: set[str]) -> bool:
     return False
 
 
-def _in_glossary_group(term: str, query: str) -> bool:
-    """True when term comes from a glossary phrase in the query, for example
-    "single", "sign" from "single sign-on" when the evidence says "SSO"."""
-    from .glossary import _groups
-
-    q = query.lower()
-    for group in _groups(str(config.fixtures_dir() / "glossary.json")):
-        for phrase in group:
-            if phrase in q and term in tokens(phrase):
-                return True
-    return False
+def _glossary_covered(query: str, ev_toks: set[str]) -> set[str]:
+    """Query terms that came from a glossary phrase whose synonym is in the
+    evidence, for example "single", "sign" from "single sign-on" when the
+    evidence says "SSO"."""
+    covered: set[str] = set()
+    for phrase, group in matched(query):
+        if any(all(term_in(t, ev_toks) for t in tokens(other)) for other in group if other != phrase):
+            covered.update(tokens(phrase))
+    return covered
 
 
 @dataclass
@@ -89,14 +89,19 @@ def confidence_label(c: float) -> str:
 
 def check(index: HybridIndex, query: str, hits: list[Hit]) -> GuardDecision:
     q_terms = list(dict.fromkeys(tokens(query)))
-    # Glossary synonyms count as covered if any form of the group is present.
-    syn_terms = set(tokens(expand(query))) - set(q_terms)
     evidence = hits[:EVIDENCE_K]
     ev_toks: set[str] = set()
     for h in evidence:
         ev_toks.update(h.chunk.toks)
-    syn_hit = any(term_in(t, ev_toks) for t in syn_terms)
-    covered = [t for t in q_terms if term_in(t, ev_toks) or (syn_hit and _in_glossary_group(t, query))]
+    # Other retrieved sections of the same documents count too: a provider
+    # list or a limits table often sits one heading away from the best match.
+    top_docs = {h.chunk.doc_id for h in evidence}
+    for h in hits[EVIDENCE_K:]:
+        if h.chunk.doc_id in top_docs:
+            ev_toks.update(h.chunk.toks)
+    # Glossary synonyms count as covered if another form of the group is present.
+    syn_covered = _glossary_covered(query, ev_toks)
+    covered = [t for t in q_terms if term_in(t, ev_toks) or t in syn_covered]
     missing = [t for t in q_terms if t not in covered]
 
     def weight(t: str) -> float:

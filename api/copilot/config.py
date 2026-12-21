@@ -27,6 +27,10 @@ def fixtures_dir() -> Path:
     return Path(os.getenv("COPILOT_FIXTURES", REPO_ROOT / "fixtures"))
 
 
+def glossary_path() -> Path:
+    return fixtures_dir() / "glossary.json"
+
+
 def openai_key() -> str | None:
     key = os.getenv("OPENAI_API_KEY", "").strip()
     return key or None

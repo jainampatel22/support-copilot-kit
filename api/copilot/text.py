@@ -13,7 +13,8 @@ STOPWORDS = set(
     was we were what when where which while who whom why will with would you your yours yourself
     ledgerly hi hello thanks thank please pls get got go use using want need like know tell much
     many also there's what's it's i'm we're can't don't doesn't isn't long take takes happen happens
-    able possible way still ever currently okay ok someone something anything really exactly""".split()
+    able possible way still ever currently okay ok someone something anything really exactly
+    whats hows wheres whos whys im ive youre theyre theres dont cant doesnt isnt didnt wont arent""".split()
 )
 
 _WORD = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*")
@@ -32,6 +33,8 @@ def stem(word: str) -> str:
     refund/refunded/refunds, sync/syncs/syncing."""
     if word in IRREGULAR:
         return IRREGULAR[word]
+    if re.fullmatch(r"\d+s", word):
+        return word[:-1]  # "429s" -> "429"
     if len(word) <= 3 or any(ch.isdigit() for ch in word):
         return word
     for suffix in ("ations", "ation", "ingly", "ings", "ing", "edly", "ies", "ied", "ed", "es", "s"):
@@ -41,6 +44,8 @@ def stem(word: str) -> str:
                 return base + "y"
             if suffix == "es" and not base.endswith(("s", "x", "z", "ch", "sh")):
                 return word[:-1]
+            if suffix in ("ing", "ed") and len(base) >= 4 and base[-1] == base[-2] and base[-1] not in "lsz":
+                return base[:-1]  # planned -> plan, getting -> get
             return base
     return word
 
@@ -56,7 +61,8 @@ def words(text: str) -> list[str]:
 
 def tokens(text: str) -> list[str]:
     """Content tokens: lowercase, stopwords removed, stemmed."""
-    return [stem(w) for w in words(text) if w not in STOPWORDS]
+    out = (stem(w) for w in words(text) if w not in STOPWORDS)
+    return [t for t in out if t not in STOPWORDS]  # "getting" -> "get" is still filler
 
 
 def strip_citations(text: str) -> str:
@@ -84,4 +90,5 @@ def sentences(text: str) -> list[str]:
 # is judged on "X sync", not on "often".
 INTENT_TERMS = {stem(w) for w in """often usual usually maximum minimum max min cause causes reason why fix fixed
     solve resolve workaround type types kind size even though right wrong problem issue issues help best
-    should must allowed normal expected work works working supposed whole""".split()}
+    should must allowed normal expected work works working supposed whole
+    actually look looks want wants say says said first far today directly""".split()}
