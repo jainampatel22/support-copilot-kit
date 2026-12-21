@@ -1,0 +1,23 @@
+[Unit]
+Description=support-copilot-kit API (FastAPI + SQLite)
+After=network.target
+
+[Service]
+User=copilot
+Group=copilot
+EnvironmentFile=/etc/support-copilot/copilot.env
+WorkingDirectory=/opt/support-copilot/current/api
+# One worker on purpose: the search index lives in memory and SQLite has one writer.
+# Exit code 3 = damaged database (see docs/RUNBOOK.md): do not restart-loop, wait for a restore.
+RestartPreventExitStatus=3
+ExecStart=/opt/support-copilot/current/.venv/bin/python -m uvicorn copilot.app:app --host 127.0.0.1 --port ${API_PORT} --no-access-log --proxy-headers
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/support-copilot
+
+[Install]
+WantedBy=multi-user.target

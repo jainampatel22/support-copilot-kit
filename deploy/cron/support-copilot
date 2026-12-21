@@ -1,0 +1,6 @@
+# /etc/cron.d/support-copilot
+# 01:30 nightly SQLite backup, keep 14. 02:15 nightly incremental re-index through the API, so the
+# in-memory index is refreshed in the running process. Logs in /var/log/support-copilot/.
+SHELL=/bin/sh
+30 1 * * * copilot set -a; . /etc/support-copilot/copilot.env; cd /opt/support-copilot/current/api && /opt/support-copilot/current/.venv/bin/python -m copilot.backup create --db "$COPILOT_DB" --dir "$COPILOT_BACKUP_DIR" --keep 14 >> /var/log/support-copilot/backup.log 2>&1
+15 2 * * * copilot set -a; . /etc/support-copilot/copilot.env; curl -fsS -X POST -H 'X-Request-ID: nightly-reindex' "http://127.0.0.1:$API_PORT/api/reindex?agent_name=nightly-cron" >> /var/log/support-copilot/reindex.log 2>&1

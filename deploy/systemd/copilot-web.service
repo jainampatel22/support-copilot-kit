@@ -1,0 +1,20 @@
+[Unit]
+Description=support-copilot-kit web (Next.js standalone)
+After=network.target copilot-api.service
+
+[Service]
+User=copilot
+Group=copilot
+EnvironmentFile=/etc/support-copilot/copilot.env
+Environment=NODE_ENV=production HOSTNAME=127.0.0.1 NEXT_TELEMETRY_DISABLED=1
+WorkingDirectory=/opt/support-copilot/current/web/.next/standalone
+ExecStart=/bin/sh -c 'PORT=${WEB_PORT} exec /usr/bin/node server.js'
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

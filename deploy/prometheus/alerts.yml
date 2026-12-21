@@ -1,0 +1,65 @@
+# Alert rules for support-copilot-kit. Load with rule_files: [alerts.yml] in prometheus.yml.
+# Check syntax with: promtool check rules deploy/prometheus/alerts.yml
+# api/tests/test_alerts.py checks that every metric used here is exported by /api/metrics.
+groups:
+  - name: support-copilot
+    rules:
+      - alert: CopilotDatabaseUnavailable
+        expr: copilot_db_up == 0 or up{job="support-copilot"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: The copilot API cannot read its SQLite file, or is not answering
+          description: Agents fall back to the helpdesk. See "database disk image is malformed" in docs/RUNBOOK.md.
+
+      - alert: CopilotSourceFailing
+        # The last re-index could not load a source. The old copies are still served.
+        expr: min by (source) (copilot_source_up) == 0
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Source {{ $labels.source }} failed in the last re-index"
+          description: The index still serves yesterday's copy. Read the error on /app/sources. See docs/RUNBOOK.md.
+
+      - alert: CopilotIndexStale
+        # The nightly cron re-indexes. Two days without one means the cron or the API stopped.
+        expr: copilot_index_age_seconds > 2 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Index not refreshed for {{ $value | humanizeDuration }}"
+          description: Check /etc/cron.d/support-copilot and /var/log/support-copilot/reindex.log.
+
+      - alert: CopilotRefusalRateHigh
+        # Normal is roughly one in five. Most questions refused usually means a source vanished or the
+        # guard config changed, not that customers changed their questions overnight.
+        expr: >-
+          sum(increase(copilot_refusals_total{reason="weak_evidence"}[6h]))
+          / clamp_min(sum(increase(copilot_questions_total[6h])), 1) > 0.5
+          and sum(increase(copilot_questions_total[6h])) > 20
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Over half of questions escalated in the last 6 hours"
+          description: Check /app/sources for a source that failed or shrank, and recent guard changes.
+
+      - alert: CopilotWrongAnswersReported
+        expr: increase(copilot_feedback_total{verdict="wrong"}[1d]) >= 5
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $value }} answers marked wrong by agents today"
+          description: Run make export-feedback and make eval; the regression set lists them.
+
+      - alert: CopilotSlowAnswers
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(copilot_answer_latency_seconds_bucket[15m]))) > 2
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "p95 answer time above 2 s"
+          description: In OpenAI mode check the provider; in demo mode check CPU and index size.

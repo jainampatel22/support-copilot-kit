@@ -7,7 +7,7 @@ VPY := $(CURDIR)/$(VENV)/bin/python
 API_PORT ?= 8301
 WEB_PORT ?= 3301
 
-.PHONY: setup embed-model ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
+.PHONY: setup embed-model deploy-local smoke backup restore db-check ingest api web demo eval eval-bugs test screenshots export-feedback check-config clean
 
 $(VPY):
 	$(PY) -m venv $(VENV)
@@ -66,5 +66,24 @@ test: $(VPY)
 screenshots: web/node_modules
 	cd web && WEB_URL=http://localhost:$(WEB_PORT) node scripts/screenshots.mjs
 
+# Production setup on this machine (no Docker): standalone web build, uvicorn without reload,
+# env from deploy/copilot.env.template, database in var/deploy-local/. Runs the smoke test, then stays up.
+deploy-local:
+	API_PORT=$(API_PORT) WEB_PORT=$(WEB_PORT) bash deploy/run-local.sh
+
+# Smoke test any running deployment (make demo or make deploy-local).
+smoke:
+	API_PORT=$(API_PORT) WEB_PORT=$(WEB_PORT) bash deploy/smoke.sh
+
+# SQLite backups (online, safe while the API runs). Restore needs the API stopped.
+backup: $(VPY)
+	cd api && $(VPY) -m copilot.backup create $(if $(COPILOT_DB),--db $(COPILOT_DB)) $(if $(BACKUP_DIR),--dir $(BACKUP_DIR))
+
+restore: $(VPY)
+	cd api && $(VPY) -m copilot.backup restore $(abspath $(FILE)) $(if $(COPILOT_DB),--db $(COPILOT_DB))
+
+db-check: $(VPY)
+	cd api && $(VPY) -m copilot.backup check $(if $(COPILOT_DB),--db $(COPILOT_DB))
+
 clean:
-	rm -rf data web/.next
+	rm -rf data var web/.next
