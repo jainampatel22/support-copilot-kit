@@ -398,7 +398,7 @@ Every log line is one JSON object with the request id; the id comes back in `X-R
 
 There is no tool to draft, approve, send, give feedback or re-index. Visibility is enforced by the API, not by the MCP process: without a token only public sources are searched and an internal document answers "not found"; with `COPILOT_MCP_TOKEN` equal to the API's `COPILOT_INTERNAL_TOKEN` (16+ characters) internal runbooks and tickets are included; a wrong token is refused (401), not quietly downgraded. Every answer is traced and audited like a dashboard question, with actor `mcp (public)` or `mcp (internal)`.
 
-Generic client config (Claude Desktop, Cursor, VS Code and most MCP clients take this shape; the API must be running):
+Generic client config (most desktop MCP clients and editors take this shape; the API must be running):
 
 ```json
 {
