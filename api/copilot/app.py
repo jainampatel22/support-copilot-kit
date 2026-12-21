@@ -7,12 +7,15 @@ fixtures at startup, so health and the first question are ready on a cold start.
 Indexing never calls a chat model."""
 from __future__ import annotations
 
+import base64
 import hmac
 import json
 import logging
 import os
+import re
 import sqlite3
 import time
+from collections import OrderedDict
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -72,7 +75,16 @@ async def request_log(request: Request, call_next):
     ip_token = llm.CLIENT_IP.set(client_ip(request))
     timer = Timer()
     try:
-        response = await call_next(request)
+        op_id = None
+        if journal_on():
+            if journal := request.headers.get("x-demo-journal"):
+                replay_journal(journal)
+            op = request.headers.get("x-demo-op", "")
+            if OP_ID.fullmatch(op) and op not in APPLIED_OPS:
+                _mark_applied(op)  # this instance applies it now; never replay it here
+                op_id = op
+        with store.ids_from_op(op_id):
+            response = await call_next(request)
     except sqlite3.OperationalError as exc:  # locked or busy: another process holds the write lock
         log("db_busy", logging.ERROR, method=request.method, path=request.url.path, error=str(exc))
         response = JSONResponse({"detail": f"database busy ({exc}), try again shortly", "request_id": rid},
@@ -128,6 +140,77 @@ class EscalateIn(BaseModel):
     trace_id: str
     agent_name: str = Field(min_length=1, max_length=80)
     note: str = Field(default="", max_length=2000)
+
+
+# ---------------------------------------------------------------- public demo journal
+# On Vercel several instances answer one visitor, each with its own /tmp database. The browser keeps
+# a short journal of what it did (questions, drafts, reviews, feedback, escalations) and sends it with
+# every request. An instance replays the entries it has not seen, through the same functions and
+# checks as the real call, with the same ids (derived from the entry id) and never with a model call.
+# Off unless on Vercel or COPILOT_DEMO_JOURNAL=1.
+JOURNAL_MAX = 30
+OP_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+APPLIED_OPS: OrderedDict[str, None] = OrderedDict()
+_JOURNAL_ROUTES = [
+    re.compile(r"^/api/(ask|feedback|escalate)$"),
+    re.compile(r"^/api/drafts/([^/]+)/(approve|reject)$"),
+]
+
+
+def journal_on() -> bool:
+    return PUBLIC_DEMO or os.getenv("COPILOT_DEMO_JOURNAL") == "1"
+
+
+def _mark_applied(op: str) -> None:
+    APPLIED_OPS[op] = None
+    while len(APPLIED_OPS) > 5000:
+        APPLIED_OPS.popitem(last=False)
+
+
+def _apply_journal_entry(path: str, body: dict) -> bool:
+    c = copilot()
+    if path == "/api/ask":
+        a = AskIn(**body)
+        c.ask(a.question, mode=a.mode, source_types=a.source_types, agent_name=a.agent_name, live=False)
+    elif path == "/api/feedback":
+        f = FeedbackIn(**body)
+        c.feedback(f.trace_id, f.verdict, f.agent_name, f.correct_source, f.note)
+    elif path == "/api/escalate":
+        e = EscalateIn(**body)
+        c.escalate(e.trace_id, e.agent_name, e.note)
+    elif m := _JOURNAL_ROUTES[1].match(path):
+        r = ReviewIn(**body)
+        c.review_draft(m.group(1), m.group(2) == "approve", r.agent_name, r.final_text)
+    else:
+        return False
+    return True
+
+
+def replay_journal(header: str) -> int:
+    """Apply journal entries this instance has not seen, oldest first. Returns how many were applied."""
+    try:
+        entries = json.loads(base64.urlsafe_b64decode(header + "=" * (-len(header) % 4)))
+    except ValueError:
+        return 0
+    applied = 0
+    for e in (entries if isinstance(entries, list) else [])[-JOURNAL_MAX:]:
+        if not isinstance(e, dict):
+            continue
+        op, path, method = str(e.get("id", "")), str(e.get("path", "")), str(e.get("method", "")).upper()
+        if not OP_ID.fullmatch(op) or op in APPLIED_OPS or method != "POST":
+            continue
+        _mark_applied(op)
+        if not any(r.match(path) for r in _JOURNAL_ROUTES):
+            continue
+        try:
+            with store.ids_from_op(op):
+                applied += _apply_journal_entry(path, e.get("body") or {})
+        except (KeyError, ValueError, TypeError, sqlite3.IntegrityError):
+            pass  # already decided here, or no longer valid: the same checks answer as for a real call
+    if applied:
+        store.audit(copilot().conn, "system", "demo_replay", None,
+                    {"replayed": applied, "why": "public demo: decisions this browser made on another instance"})
+    return applied
 
 
 def _index_info() -> dict:
